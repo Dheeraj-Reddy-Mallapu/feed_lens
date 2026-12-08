@@ -1,0 +1,191 @@
+import 'package:feed_lens/app/bloc/app_cubit.dart';
+import 'package:feed_lens/app/router/app_router.dart';
+import 'package:feed_lens/app/router/overlay_back_button_dispatcher.dart';
+import 'package:feed_lens/app/theme/app_theme.dart';
+import 'package:feed_lens/core/db/app_database.dart';
+import 'package:feed_lens/core/network/dio_client.dart';
+import 'package:feed_lens/core/repositories/feed_repository.dart';
+import 'package:feed_lens/core/services/background_sync_service.dart';
+import 'package:feed_lens/core/services/settings_service.dart';
+import 'package:feed_lens/features/bookmarks/bloc/bookmarks_cubit.dart';
+import 'package:feed_lens/features/feed/bloc/feed_bloc.dart';
+import 'package:feed_lens/features/search/bloc/search_cubit.dart';
+import 'package:feed_lens/features/sources/bloc/sources_cubit.dart';
+import 'package:feed_lens/features/tts/bloc/tts_cubit.dart';
+import 'package:feed_lens/features/tts/presentation/tts_focus_overlay.dart';
+import 'package:feed_lens/features/tts/presentation/tts_mini_player_bar.dart';
+import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  final prefs = await SharedPreferences.getInstance();
+  final db = AppDatabase();
+  final dio = DioClient.create();
+  final settings = SettingsService(prefs);
+  final repository = FeedRepository(db: db, dio: dio);
+
+  final appCubit = AppCubit(repository: repository, settings: settings);
+  await appCubit.initialize();
+  await BackgroundSyncService.initialize(
+    enabled: settings.isBackgroundSyncEnabled,
+  );
+
+  runApp(
+    FeedLensApp(
+      repository: repository,
+      appCubit: appCubit,
+    ),
+  );
+}
+
+class FeedLensApp extends StatefulWidget {
+  const FeedLensApp({
+    super.key,
+    required this.repository,
+    required this.appCubit,
+  });
+
+  final FeedRepository repository;
+  final AppCubit appCubit;
+
+  @override
+  State<FeedLensApp> createState() => _FeedLensAppState();
+}
+
+class _FeedLensAppState extends State<FeedLensApp> {
+  late final GoRouter _router;
+  late final TtsCubit _ttsCubit;
+  late final FeedBloc _feedBloc;
+  late final FeedLensBackButtonDispatcher _backButtonDispatcher;
+  late final AppLifecycleListener _lifecycleListener;
+  DateTime _lastAutoSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _router = AppRouter.create(widget.appCubit);
+    _ttsCubit = TtsCubit(
+      repository: widget.repository,
+      initialVoiceName: widget.appCubit.ttsVoiceName,
+      initialVoiceLocale: widget.appCubit.ttsVoiceLocale,
+      onVoiceChanged: (voice) {
+        widget.appCubit.saveTtsVoice(name: voice.name, locale: voice.locale);
+      },
+    );
+    _feedBloc = FeedBloc(
+      repository: widget.repository,
+      initialTriageMode: widget.appCubit.initialTriageMode,
+      onTriageModeChanged: widget.appCubit.setTriageMode,
+    );
+    final activeId = widget.appCubit.state.activeExamId;
+    if (activeId != null) {
+      _feedBloc.add(FeedExamChanged(activeId));
+      if (widget.appCubit.state.onboardingCompleted) {
+        _triggerAutoSyncIfDue(force: true);
+      }
+    }
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        if (widget.appCubit.state.onboardingCompleted) {
+          _triggerAutoSyncIfDue();
+        }
+      },
+    );
+    _backButtonDispatcher = FeedLensBackButtonDispatcher(
+      ttsCubit: _ttsCubit,
+      router: _router,
+    );
+  }
+
+  void _triggerAutoSyncIfDue({bool force = false}) {
+    final now = DateTime.now();
+    if (!force && now.difference(_lastAutoSyncAt) < const Duration(minutes: 15)) {
+      return;
+    }
+    _lastAutoSyncAt = now;
+    _feedBloc.add(
+      const FeedRefreshRequested(syncAllSelected: true, silent: true),
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener.dispose();
+    _feedBloc.close();
+    _ttsCubit.close();
+    _router.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return RepositoryProvider<FeedRepository>.value(
+      value: widget.repository,
+      child: MultiBlocProvider(
+        providers: [
+          BlocProvider<AppCubit>.value(value: widget.appCubit),
+          BlocProvider<FeedBloc>.value(value: _feedBloc),
+          BlocProvider<SearchCubit>(
+            create: (_) => SearchCubit(
+              repository: widget.repository,
+              settings: widget.appCubit.settings,
+            ),
+          ),
+          BlocProvider<BookmarksCubit>(
+            create: (_) => BookmarksCubit(repository: widget.repository),
+          ),
+          BlocProvider<SourcesCubit>(
+            create: (_) => SourcesCubit(repository: widget.repository),
+          ),
+          BlocProvider<TtsCubit>.value(value: _ttsCubit),
+        ],
+        child: BlocBuilder<AppCubit, AppState>(
+          builder: (context, appState) {
+            final accent = AppTheme.accentForExam(appState.activeExamId);
+            return MaterialApp.router(
+              title: 'FeedLens',
+              debugShowCheckedModeBanner: false,
+              theme: AppTheme.lightTheme(accent),
+              darkTheme: AppTheme.darkTheme(accent),
+              themeMode:
+                  appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+              routeInformationProvider: _router.routeInformationProvider,
+              routeInformationParser: _router.routeInformationParser,
+              routerDelegate: _router.routerDelegate,
+              backButtonDispatcher: _backButtonDispatcher,
+              builder: (context, child) {
+                return Overlay(
+                  initialEntries: [
+                    OverlayEntry(
+                      builder: (_) => Stack(
+                        children: [
+                          child ?? const SizedBox.shrink(),
+                          const Align(
+                            alignment: Alignment.bottomCenter,
+                            child: TtsMiniPlayerBar(),
+                          ),
+                          Positioned.fill(
+                            child: TtsFocusOverlay(
+                              onOpenArticle: (articleId, examId) {
+                                _router.push(
+                                  '/article/$articleId?examId=$examId',
+                                );
+                              },
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}

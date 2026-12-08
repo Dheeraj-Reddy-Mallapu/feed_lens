@@ -1,0 +1,327 @@
+import 'dart:convert';
+
+import 'package:drift/drift.dart' hide isNotNull;
+import 'package:drift/native.dart';
+import 'package:feed_lens/core/db/app_database.dart';
+import 'package:feed_lens/core/models/feed_models.dart';
+import 'package:feed_lens/core/network/dio_client.dart';
+import 'package:feed_lens/core/repositories/feed_repository.dart';
+import 'package:feed_lens/core/services/backup_service.dart';
+import 'package:feed_lens/core/services/settings_service.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+void main() {
+  late AppDatabase db;
+
+  setUp(() async {
+    db = AppDatabase(NativeDatabase.memory());
+    await db.upsertExam(
+      ExamsCompanion.insert(
+        id: 'upsc_cse',
+        name: 'UPSC CSE',
+        shortName: 'UPSC',
+        accentColorHex: 0xFF3F51B5,
+        isSelected: const Value(true),
+        sortOrder: const Value(0),
+      ),
+    );
+    await db.upsertExam(
+      ExamsCompanion.insert(
+        id: 'bank_exams',
+        name: 'Banking & RBI',
+        shortName: 'Bank',
+        accentColorHex: 0xFF00796B,
+        isSelected: const Value(true),
+        sortOrder: const Value(1),
+      ),
+    );
+    await db.upsertSourceWithExams(
+      source: SourcesCompanion.insert(
+        id: 'the_hindu_editorial',
+        title: 'The Hindu — Editorial',
+        feedUrl: 'https://www.thehindu.com/opinion/editorial/feeder/default.rss',
+      ),
+      examLinks: [
+        ExamSourcesCompanion.insert(
+          examId: 'upsc_cse',
+          sourceId: 'the_hindu_editorial',
+        ),
+        ExamSourcesCompanion.insert(
+          examId: 'bank_exams',
+          sourceId: 'the_hindu_editorial',
+        ),
+      ],
+    );
+  });
+
+  tearDown(() async {
+    await db.close();
+  });
+
+  test('deduplicates cross-exam articles and syncs read state globally', () async {
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_1',
+      canonicalUrl: 'https://www.thehindu.com/opinion/editorial/rbi-cbdc',
+      contentHash: 'hash_1',
+      title: 'Digital Rupee and Monetary Transmission',
+      author: 'Editorial Desk',
+      rssSummary: 'RBI evaluates CBDC wholesale and retail pilots.',
+      fullContentHtml: '<p>RBI Digital Rupee full analysis.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 2, 8, 0),
+      readTimeMins: 4,
+      sourceId: 'the_hindu_editorial',
+      guid: 'guid_1',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_1',
+          examId: 'upsc_cse',
+          relevanceScore: const Value(92),
+          syllabusTagsJson: Value(jsonEncode(['Economy & RBI'])),
+        ),
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_1',
+          examId: 'bank_exams',
+          relevanceScore: const Value(95),
+          syllabusTagsJson: Value(jsonEncode(['Banking & Fintech'])),
+        ),
+      ],
+    );
+
+    final upscBefore = await db.watchArticlesForExam(examId: 'upsc_cse').first;
+    final bankBefore = await db.watchArticlesForExam(examId: 'bank_exams').first;
+    expect(upscBefore, hasLength(1));
+    expect(bankBefore, hasLength(1));
+    expect(upscBefore.single.isRead, isFalse);
+    expect(bankBefore.single.isRead, isFalse);
+    expect(upscBefore.single.otherExamShortNames, contains('Bank'));
+
+    // Mark read from UPSC view
+    await db.setArticleRead(articleId: 'art_1', isRead: true);
+
+    final upscAfter = await db.watchArticlesForExam(examId: 'upsc_cse').first;
+    final bankAfter = await db.watchArticlesForExam(examId: 'bank_exams').first;
+    expect(upscAfter.single.isRead, isTrue);
+    expect(bankAfter.single.isRead, isTrue);
+
+    // Unread counts should drop to 0 in both exams
+    final exams = await db.watchAllExamsWithUnreadCounts().first;
+    expect(exams.every((e) => e.unreadCount == 0), isTrue);
+  });
+
+  test('FTS5 search finds articles by full content text', () async {
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_fts',
+      canonicalUrl: 'https://pib.gov.in/rel/1',
+      contentHash: 'hash_fts',
+      title: 'Cabinet Decision Update',
+      author: null,
+      rssSummary: 'Summary of cabinet meeting.',
+      fullContentHtml: '<p>Cabinet approves Semicon India incentive framework.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 2, 10, 0),
+      readTimeMins: 2,
+      sourceId: 'the_hindu_editorial',
+      guid: 'guid_fts',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_fts',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+
+    final hits = await db.searchArticles(query: 'Semicon');
+    expect(hits, hasLength(1));
+    expect(hits.single.id, 'art_fts');
+
+    // Verify watchSearchArticles reactively emits bookmark & read changes.
+    final stream = db.watchSearchArticles(query: 'Semicon');
+    final initial = await stream.first;
+    expect(initial.single.isBookmarked, isFalse);
+    expect(initial.single.isRead, isFalse);
+
+    final updates = <List<ExamFeedArticle>>[];
+    final sub = stream.listen(updates.add);
+    await db.setArticleBookmark(articleId: 'art_fts', isBookmarked: true);
+    await db.setArticleRead(articleId: 'art_fts', isRead: true);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    await sub.cancel();
+
+    expect(updates.last.single.isBookmarked, isTrue);
+    expect(updates.last.single.isRead, isTrue);
+  });
+
+  test('persists TTS segment progress across article reads', () async {
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_tts',
+      canonicalUrl: 'https://rbi.org.in/rel/1',
+      contentHash: 'hash_tts',
+      title: 'RBI Press Release',
+      author: null,
+      rssSummary: 'Summary.',
+      fullContentHtml: '<p>One. Two. Three.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 3, 9, 0),
+      readTimeMins: 1,
+      sourceId: 'the_hindu_editorial',
+      guid: 'guid_tts',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_tts',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+
+    await db.updateTtsProgress(
+      articleId: 'art_tts',
+      segmentIndex: 2,
+      totalSegments: 4,
+    );
+
+    final loaded = await db
+        .watchArticleById(articleId: 'art_tts', examId: 'upsc_cse')
+        .first;
+    expect(loaded, isNotNull);
+    expect(loaded!.ttsSegmentIndex, 2);
+    expect(loaded.ttsTotalSegments, 4);
+  });
+
+  test('filters articles strictly by local calendar day when publishedOnDate is set',
+      () async {
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_day1',
+      canonicalUrl: 'https://example.com/day1',
+      contentHash: 'h1',
+      title: 'Day 1 Brief',
+      author: null,
+      rssSummary: 'S1',
+      fullContentHtml: null,
+      fullContentStatus: FullContentStatus.summaryOnly,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 6, 22, 0),
+      readTimeMins: 2,
+      sourceId: 'the_hindu_editorial',
+      guid: 'g1',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_day1',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_day2',
+      canonicalUrl: 'https://example.com/day2',
+      contentHash: 'h2',
+      title: 'Day 2 Brief',
+      author: null,
+      rssSummary: 'S2',
+      fullContentHtml: null,
+      fullContentStatus: FullContentStatus.summaryOnly,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 7, 9, 0),
+      readTimeMins: 2,
+      sourceId: 'the_hindu_editorial',
+      guid: 'g2',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_day2',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+
+    final day2Only = await db
+        .watchArticlesForExam(
+          examId: 'upsc_cse',
+          publishedOnDate: DateTime(2026, 12, 7),
+        )
+        .first;
+    expect(day2Only.map((e) => e.id).toList(), ['art_day2']);
+  });
+
+  test('BackupService exports and restores full articles, history, and settings in single file',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefsA = await SharedPreferences.getInstance();
+    final settingsA = SettingsService(prefsA);
+    await settingsA.setOnboardingCompleted(true);
+    await settingsA.setDarkMode(true);
+    await settingsA.setPreferredAiApp('perplexity');
+    await settingsA.addSearchQuery('monetary policy');
+    await settingsA.setActiveExamId('upsc_cse');
+
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_bak',
+      canonicalUrl: 'https://example.com/bak',
+      contentHash: 'hash_bak',
+      title: 'Backup Roundtrip Article',
+      author: 'Editorial',
+      rssSummary: 'Full backup summary.',
+      fullContentHtml: '<p>Full extracted HTML content for offline backup.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 7, 10, 0),
+      readTimeMins: 3,
+      sourceId: 'the_hindu_editorial',
+      guid: 'guid_bak',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_bak',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+    await db.setArticleBookmark(articleId: 'art_bak', isBookmarked: true);
+    await db.updateTtsProgress(
+      articleId: 'art_bak',
+      segmentIndex: 1,
+      totalSegments: 2,
+    );
+
+    final repoA = FeedRepository(db: db, dio: DioClient.create());
+    final backupBytes = await BackupService.buildFullBackupBytes(
+      repository: repoA,
+      settings: settingsA,
+    );
+
+    // Restore into a completely fresh DB + empty preferences.
+    driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
+    final dbB = AppDatabase(NativeDatabase.memory());
+    addTearDown(dbB.close);
+    SharedPreferences.setMockInitialValues({});
+    final prefsB = await SharedPreferences.getInstance();
+    final settingsB = SettingsService(prefsB);
+    final repoB = FeedRepository(db: dbB, dio: DioClient.create());
+
+    final summary = await BackupService.restoreFromBackupBytes(
+      bytes: backupBytes,
+      repository: repoB,
+      settings: settingsB,
+      replaceExisting: true,
+    );
+
+    expect(summary.articlesRestored, 1);
+    expect(settingsB.isDarkMode, isTrue);
+    expect(settingsB.preferredAiApp, 'perplexity');
+    expect(settingsB.getSearchHistory(), ['monetary policy']);
+
+    final restored = await dbB
+        .watchArticleById(articleId: 'art_bak', examId: 'upsc_cse')
+        .first;
+    expect(restored, isNotNull);
+    expect(restored!.title, 'Backup Roundtrip Article');
+    expect(restored.isBookmarked, isTrue);
+    expect(restored.ttsSegmentIndex, 1);
+
+    // FTS5 index is rebuilt automatically for restored articles.
+    final hits = await dbB.searchArticles(query: 'extracted');
+    expect(hits.map((e) => e.id), ['art_bak']);
+  });
+}

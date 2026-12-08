@@ -1,0 +1,422 @@
+{
+  "version": 3,
+  "exams": [
+    {
+      "id": "upsc_cse",
+      "name": "UPSC CSE",
+      "shortName": "UPSC",
+      "tagline": "Prelims, Mains GS I–IV & Essay",
+      "accentColorHex": 4282339765,
+      "sortOrder": 0
+    },
+    {
+      "id": "bank_exams",
+      "name": "Banking & RBI",
+      "shortName": "Bank",
+      "tagline": "IBPS, SBI PO/Clerk, RBI Grade B & NABARD",
+      "accentColorHex": 4278556010,
+      "sortOrder": 1
+    },
+    {
+      "id": "ssc_exams",
+      "name": "SSC Exams",
+      "shortName": "SSC",
+      "tagline": "CGL, CHSL, CPO & Static-Current GK",
+      "accentColorHex": 4290472706,
+      "sortOrder": 2
+    },
+    {
+      "id": "state_pcs",
+      "name": "State PCS",
+      "shortName": "PCS",
+      "tagline": "UPPSC, BPSC, MPPSC, RAS & State Governance",
+      "accentColorHex": 4285343961,
+      "sortOrder": 3
+    },
+    {
+      "id": "defence_exams",
+      "name": "Defence (CDS/NDA)",
+      "shortName": "Defence",
+      "tagline": "CDS, NDA, CAPF, AFCAT & Geopolitics",
+      "accentColorHex": 4281227815,
+      "sortOrder": 4
+    },
+    {
+      "id": "citizen_india",
+      "name": "Informed Citizen",
+      "shortName": "Citizen",
+      "tagline": "Civic Rights, Public Policy, Economy, Science & Sports",
+      "accentColorHex": 4290646588,
+      "sortOrder": 5
+    }
+  ],
+  "sources": [
+    {
+      "id": "the_hindu_editorial",
+      "title": "The Hindu — Editorial",
+      "feedUrl": "https://www.thehindu.com/opinion/editorial/feeder/default.rss",
+      "siteUrl": "https://www.thehindu.com/opinion/editorial/",
+      "publisher": "The Hindu",
+      "category": "Editorial & Opinion",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 100, "tags": ["Editorial", "Governance & Polity"] },
+        { "examId": "state_pcs", "priority": 94, "tags": ["Editorial", "Governance & Polity"] },
+        { "examId": "bank_exams", "priority": 80, "tags": ["RC & Vocabulary", "Economy & Policy"] },
+        { "examId": "ssc_exams", "priority": 70, "tags": ["English & Vocab"] },
+        { "examId": "defence_exams", "priority": 82, "tags": ["Editorial", "National Security"] },
+        { "examId": "citizen_india", "priority": 90, "tags": ["Public Debate", "Policy"] }
+      ]
+    },
+    {
+      "id": "indian_express_explained",
+      "title": "Indian Express — Explained",
+      "feedUrl": "https://indianexpress.com/section/explained/feed/",
+      "siteUrl": "https://indianexpress.com/section/explained/",
+      "publisher": "The Indian Express",
+      "category": "Editorial & Explainers",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 100, "tags": ["Concept Explainer", "GS Current"] },
+        { "examId": "state_pcs", "priority": 96, "tags": ["Concept Explainer"] },
+        { "examId": "bank_exams", "priority": 75, "tags": ["Policy & Economy"] },
+        { "examId": "ssc_exams", "priority": 75, "tags": ["Current Affairs"] },
+        { "examId": "defence_exams", "priority": 88, "tags": ["Concept Explainer", "Defence & World"] },
+        { "examId": "citizen_india", "priority": 98, "tags": ["Deep Explainer", "Civic Literacy"] }
+      ]
+    },
+    {
+      "id": "the_hindu_national",
+      "title": "The Hindu — National",
+      "feedUrl": "https://www.thehindu.com/news/national/feeder/default.rss",
+      "siteUrl": "https://www.thehindu.com/news/national/",
+      "publisher": "The Hindu",
+      "category": "Law, Civic & National",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 90, "tags": ["Polity & Law", "National"] },
+        { "examId": "state_pcs", "priority": 92, "tags": ["Polity & Law", "States"] },
+        { "examId": "ssc_exams", "priority": 85, "tags": ["National GK", "Appointments"] },
+        { "examId": "defence_exams", "priority": 84, "tags": ["National Security"] },
+        { "examId": "citizen_india", "priority": 94, "tags": ["Civic & Governance", "Law & Rights"] }
+      ]
+    },
+    {
+      "id": "ie_india",
+      "title": "Indian Express — India",
+      "feedUrl": "https://indianexpress.com/section/india/feed/",
+      "siteUrl": "https://indianexpress.com/section/india/",
+      "publisher": "The Indian Express",
+      "category": "Law, Civic & National",
+      "isOfficialGov": false,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 86, "tags": ["Polity & Law", "National"] },
+        { "examId": "state_pcs", "priority": 90, "tags": ["States & Governance"] },
+        { "examId": "citizen_india", "priority": 92, "tags": ["Civic & Governance"] }
+      ]
+    },
+    {
+      "id": "the_hindu_economy",
+      "title": "The Hindu — Economy",
+      "feedUrl": "https://www.thehindu.com/business/Economy/feeder/default.rss",
+      "siteUrl": "https://www.thehindu.com/business/Economy/",
+      "publisher": "The Hindu",
+      "category": "Economy & Banking",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 92, "tags": ["Economy & Fiscal", "GS-III"] },
+        { "examId": "state_pcs", "priority": 86, "tags": ["Economy & Fiscal"] },
+        { "examId": "bank_exams", "priority": 92, "tags": ["Macroeconomy", "Banking & RBI"] },
+        { "examId": "citizen_india", "priority": 88, "tags": ["Indian Economy"] }
+      ]
+    },
+    {
+      "id": "indian_express_opinion",
+      "title": "Indian Express — Opinion",
+      "feedUrl": "https://indianexpress.com/section/opinion/feed/",
+      "siteUrl": "https://indianexpress.com/section/opinion/",
+      "publisher": "The Indian Express",
+      "category": "Editorial & Explainers",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 90, "tags": ["Editorial", "Mains Perspectives"] },
+        { "examId": "state_pcs", "priority": 85, "tags": ["Editorial"] },
+        { "examId": "bank_exams", "priority": 65, "tags": ["RC & Vocabulary"] }
+      ]
+    },
+    {
+      "id": "pib_main_releases",
+      "title": "PIB — Official Press Releases",
+      "feedUrl": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
+      "siteUrl": "https://www.pib.gov.in/",
+      "publisher": "Press Information Bureau (GoI)",
+      "category": "Official Government",
+      "isOfficialGov": true,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 98, "tags": ["Schemes & Policies", "PIB Official"] },
+        { "examId": "state_pcs", "priority": 96, "tags": ["Schemes & Policies", "PIB Official"] },
+        { "examId": "bank_exams", "priority": 85, "tags": ["Govt Schemes", "Finance Ministry"] },
+        { "examId": "ssc_exams", "priority": 95, "tags": ["Schemes", "Awards & Defence"] },
+        { "examId": "defence_exams", "priority": 96, "tags": ["Defence & MoD", "Schemes"] },
+        { "examId": "citizen_india", "priority": 88, "tags": ["Official Policy", "Schemes"] }
+      ]
+    },
+    {
+      "id": "pib_features",
+      "title": "PIB — Features & Backgrounders",
+      "feedUrl": "https://www.pib.gov.in/RssMain.aspx?ModId=18&Lang=1&Regid=3",
+      "siteUrl": "https://www.pib.gov.in/",
+      "publisher": "Press Information Bureau (GoI)",
+      "category": "Official Government",
+      "isOfficialGov": true,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 90, "tags": ["PIB Backgrounder", "Schemes"] },
+        { "examId": "state_pcs", "priority": 88, "tags": ["Schemes"] },
+        { "examId": "citizen_india", "priority": 82, "tags": ["Public Programs"] }
+      ]
+    },
+    {
+      "id": "rbi_press_releases",
+      "title": "RBI — Press Releases",
+      "feedUrl": "https://rbi.org.in/pressreleases_rss.xml",
+      "siteUrl": "https://rbi.org.in/",
+      "publisher": "Reserve Bank of India",
+      "category": "Economy & Banking",
+      "isOfficialGov": true,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "bank_exams", "priority": 100, "tags": ["RBI Circulars", "Monetary Policy"] },
+        { "examId": "upsc_cse", "priority": 80, "tags": ["Economy & RBI"] },
+        { "examId": "citizen_india", "priority": 76, "tags": ["Personal Finance & RBI"] }
+      ]
+    },
+    {
+      "id": "rbi_notifications",
+      "title": "RBI — Notifications & Circulars",
+      "feedUrl": "https://rbi.org.in/notifications_rss.xml",
+      "siteUrl": "https://rbi.org.in/",
+      "publisher": "Reserve Bank of India",
+      "category": "Economy & Banking",
+      "isOfficialGov": true,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "bank_exams", "priority": 98, "tags": ["RBI Notifications", "Banking Norms"] }
+      ]
+    },
+    {
+      "id": "hindu_businessline_banking",
+      "title": "BusinessLine — Money & Banking",
+      "feedUrl": "https://www.thehindubusinessline.com/money-and-banking/feeder/default.rss",
+      "siteUrl": "https://www.thehindubusinessline.com/money-and-banking/",
+      "publisher": "The Hindu BusinessLine",
+      "category": "Economy & Banking",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "bank_exams", "priority": 95, "tags": ["Banking & Fintech", "RBI & SEBI"] },
+        { "examId": "upsc_cse", "priority": 70, "tags": ["Economy & Banking"] }
+      ]
+    },
+    {
+      "id": "hindu_businessline_economy",
+      "title": "BusinessLine — Economy",
+      "feedUrl": "https://www.thehindubusinessline.com/economy/feeder/default.rss",
+      "siteUrl": "https://www.thehindubusinessline.com/economy/",
+      "publisher": "The Hindu BusinessLine",
+      "category": "Economy & Banking",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "bank_exams", "priority": 92, "tags": ["Macroeconomy", "Banking & Economy"] },
+        { "examId": "upsc_cse", "priority": 86, "tags": ["Economy & Fiscal"] }
+      ]
+    },
+    {
+      "id": "hindu_businessline_agri",
+      "title": "BusinessLine — Agri Business",
+      "feedUrl": "https://www.thehindubusinessline.com/economy/agri-business/feeder/default.rss",
+      "siteUrl": "https://www.thehindubusinessline.com/economy/agri-business/",
+      "publisher": "The Hindu BusinessLine",
+      "category": "Economy & Banking",
+      "isOfficialGov": false,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "bank_exams", "priority": 86, "tags": ["NABARD & Agri", "Rural Economy"] },
+        { "examId": "upsc_cse", "priority": 82, "tags": ["Agriculture & GS-III"] },
+        { "examId": "state_pcs", "priority": 85, "tags": ["Agriculture"] }
+      ]
+    },
+    {
+      "id": "economic_times_economy",
+      "title": "Economic Times — Top Business & Policy",
+      "feedUrl": "https://economictimes.indiatimes.com/rssfeedsdefault.cms",
+      "siteUrl": "https://economictimes.indiatimes.com/news/economy",
+      "publisher": "The Economic Times",
+      "category": "Economy & Banking",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "bank_exams", "priority": 88, "tags": ["Macroeconomy", "GDP & Trade"] },
+        { "examId": "upsc_cse", "priority": 82, "tags": ["Economy & Fiscal"] }
+      ]
+    },
+    {
+      "id": "livemint_opinion",
+      "title": "Livemint — Opinion & Policy",
+      "feedUrl": "https://www.livemint.com/rss/opinion",
+      "siteUrl": "https://www.livemint.com/opinion",
+      "publisher": "Livemint",
+      "category": "Editorial & Explainers",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 82, "tags": ["Economy & Policy", "Editorial"] },
+        { "examId": "bank_exams", "priority": 85, "tags": ["Financial Analysis", "RC & Vocab"] }
+      ]
+    },
+    {
+      "id": "livemint_money",
+      "title": "Livemint — Money & Personal Finance",
+      "feedUrl": "https://www.livemint.com/rss/money",
+      "siteUrl": "https://www.livemint.com/money",
+      "publisher": "Livemint",
+      "category": "Economy & Banking",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "bank_exams", "priority": 88, "tags": ["Banking & Fintech", "Personal Finance"] },
+        { "examId": "citizen_india", "priority": 90, "tags": ["Personal Finance", "Tax & Money"] }
+      ]
+    },
+    {
+      "id": "the_hindu_international",
+      "title": "The Hindu — International",
+      "feedUrl": "https://www.thehindu.com/news/international/feeder/default.rss",
+      "siteUrl": "https://www.thehindu.com/news/international/",
+      "publisher": "The Hindu",
+      "category": "World & Geopolitics",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 90, "tags": ["IR & Summits"] },
+        { "examId": "defence_exams", "priority": 94, "tags": ["Geopolitics & Defence"] },
+        { "examId": "citizen_india", "priority": 86, "tags": ["World Affairs"] }
+      ]
+    },
+    {
+      "id": "ie_world",
+      "title": "Indian Express — World",
+      "feedUrl": "https://indianexpress.com/section/world/feed/",
+      "siteUrl": "https://indianexpress.com/section/world/",
+      "publisher": "The Indian Express",
+      "category": "World & Geopolitics",
+      "isOfficialGov": false,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 84, "tags": ["IR & Summits"] },
+        { "examId": "defence_exams", "priority": 88, "tags": ["Geopolitics"] },
+        { "examId": "citizen_india", "priority": 82, "tags": ["World Affairs"] }
+      ]
+    },
+    {
+      "id": "down_to_earth",
+      "title": "Down To Earth — Environment & Climate",
+      "feedUrl": "https://prod-qt-images.s3.amazonaws.com/production/downtoearth/feed.xml",
+      "siteUrl": "https://www.downtoearth.org.in/",
+      "publisher": "Down To Earth",
+      "category": "Environment & Science",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 94, "tags": ["Environment & Ecology", "Agriculture"] },
+        { "examId": "state_pcs", "priority": 90, "tags": ["Environment & Ecology"] },
+        { "examId": "ssc_exams", "priority": 75, "tags": ["Environment & Wildlife"] },
+        { "examId": "citizen_india", "priority": 88, "tags": ["Climate & Health"] }
+      ]
+    },
+    {
+      "id": "the_hindu_scitech",
+      "title": "The Hindu — Science",
+      "feedUrl": "https://www.thehindu.com/sci-tech/science/feeder/default.rss",
+      "siteUrl": "https://www.thehindu.com/sci-tech/science/",
+      "publisher": "The Hindu",
+      "category": "Environment & Science",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 88, "tags": ["Sci-Tech & Space"] },
+        { "examId": "ssc_exams", "priority": 86, "tags": ["Science & Space"] },
+        { "examId": "defence_exams", "priority": 85, "tags": ["Defence Tech & Space"] },
+        { "examId": "citizen_india", "priority": 86, "tags": ["Science & Health"] }
+      ]
+    },
+    {
+      "id": "indian_express_scitech",
+      "title": "Indian Express — Technology & AI",
+      "feedUrl": "https://indianexpress.com/section/technology/feed/",
+      "siteUrl": "https://indianexpress.com/section/technology/",
+      "publisher": "The Indian Express",
+      "category": "Tech & Digital India",
+      "isOfficialGov": false,
+      "isDefaultEnabled": true,
+      "exams": [
+        { "examId": "ssc_exams", "priority": 82, "tags": ["Sci-Tech & Space"] },
+        { "examId": "upsc_cse", "priority": 78, "tags": ["Sci-Tech & AI"] },
+        { "examId": "citizen_india", "priority": 88, "tags": ["Tech & Digital Safety"] }
+      ]
+    },
+    {
+      "id": "livemint_ai",
+      "title": "Livemint — AI & Future Tech",
+      "feedUrl": "https://www.livemint.com/rss/AI",
+      "siteUrl": "https://www.livemint.com/technology/tech-news",
+      "publisher": "Livemint",
+      "category": "Tech & Digital India",
+      "isOfficialGov": false,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "upsc_cse", "priority": 76, "tags": ["Sci-Tech & AI"] },
+        { "examId": "bank_exams", "priority": 74, "tags": ["AI & Fintech"] },
+        { "examId": "citizen_india", "priority": 84, "tags": ["AI & Work"] }
+      ]
+    },
+    {
+      "id": "the_hindu_sport",
+      "title": "The Hindu — Sport",
+      "feedUrl": "https://www.thehindu.com/sport/feeder/default.rss",
+      "siteUrl": "https://www.thehindu.com/sport/",
+      "publisher": "The Hindu",
+      "category": "Sports",
+      "isOfficialGov": false,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "ssc_exams", "priority": 88, "tags": ["Sports & Events"] },
+        { "examId": "defence_exams", "priority": 78, "tags": ["Sports & Events"] },
+        { "examId": "state_pcs", "priority": 76, "tags": ["Sports & Events"] },
+        { "examId": "citizen_india", "priority": 84, "tags": ["Indian Sports"] }
+      ]
+    },
+    {
+      "id": "ie_sports",
+      "title": "Indian Express — Sports",
+      "feedUrl": "https://indianexpress.com/section/sports/feed/",
+      "siteUrl": "https://indianexpress.com/section/sports/",
+      "publisher": "The Indian Express",
+      "category": "Sports",
+      "isOfficialGov": false,
+      "isDefaultEnabled": false,
+      "exams": [
+        { "examId": "ssc_exams", "priority": 84, "tags": ["Sports & Events"] },
+        { "examId": "citizen_india", "priority": 80, "tags": ["Sports"] }
+      ]
+    }
+  ]
+}
