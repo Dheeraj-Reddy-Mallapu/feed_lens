@@ -84,7 +84,13 @@ class _FeedLensAppState extends State<FeedLensApp> {
     if (activeId != null) {
       _feedBloc.add(FeedExamChanged(activeId));
       if (widget.appCubit.state.onboardingCompleted) {
-        _triggerAutoSyncIfDue(force: true);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Future<void>.delayed(const Duration(milliseconds: 1200), () {
+            if (mounted && widget.appCubit.state.onboardingCompleted) {
+              _triggerAutoSyncIfDue(force: true);
+            }
+          });
+        });
       }
     }
     _lifecycleListener = AppLifecycleListener(
@@ -143,6 +149,10 @@ class _FeedLensAppState extends State<FeedLensApp> {
           BlocProvider<TtsCubit>.value(value: _ttsCubit),
         ],
         child: BlocBuilder<AppCubit, AppState>(
+          buildWhen: (prev, curr) =>
+              prev.activeExamId != curr.activeExamId ||
+              prev.isDarkMode != curr.isDarkMode ||
+              prev.onboardingCompleted != curr.onboardingCompleted,
           builder: (context, appState) {
             final accent = AppTheme.accentForExam(appState.activeExamId);
             return MaterialApp.router(

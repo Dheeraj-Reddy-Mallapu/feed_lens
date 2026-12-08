@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:isolate';
 
 import 'package:dio/dio.dart';
 import 'package:drift/drift.dart';
@@ -9,6 +10,7 @@ import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/core/network/readability_extractor.dart';
 import 'package:feed_lens/core/network/rss_parser_service.dart';
 import 'package:feed_lens/core/opml/opml_service.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/services.dart';
 
 class SyncSummary {
@@ -35,7 +37,8 @@ class FeedRepository {
         _rssParser = rssParser ?? RssParserService(),
         _extractor = extractor ?? ReadabilityExtractor(dio),
         _classifier = classifier ?? RuleClassifier(),
-        _opmlService = opmlService ?? OpmlService();
+        _opmlService = opmlService ?? OpmlService(),
+        _useIsolateParser = rssParser == null && classifier == null;
 
   final AppDatabase _db;
   final Dio _dio;
@@ -43,6 +46,7 @@ class FeedRepository {
   final ReadabilityExtractor _extractor;
   final RuleClassifier _classifier;
   final OpmlService _opmlService;
+  final bool _useIsolateParser;
 
   Future<void> seedStarterPackIfNeeded() async {
     final rawJson = await rootBundle
@@ -206,7 +210,7 @@ class FeedRepository {
     var processed = 0;
 
     // Fetch RSS/Atom XML only; full article extraction is strictly on-demand
-    const batchSize = 4;
+    const batchSize = 3;
     for (var i = 0; i < sources.length; i += batchSize) {
       final batch = sources.skip(i).take(batchSize);
       final results = await Future.wait(batch.map(_syncSingleSource));
@@ -261,65 +265,63 @@ class FeedRepository {
         throw const FormatException('Empty feed response');
       }
 
-      final parsed = _rssParser.parse(xmlBody);
       final examLinks = await _db.getExamLinksForSource(source.id);
+      final linkSpecs = examLinks
+          .map(
+            (link) => _ExamLinkSpec(
+              examId: link.examId,
+              defaultTagsJson: link.defaultTagsJson,
+              priorityWeight: link.priorityWeight,
+            ),
+          )
+          .toList(growable: false);
 
-      var ingested = 0;
-      for (final item in parsed.items.take(40)) {
-        final canonicalUrl = UrlCanonicalizer.canonicalize(item.link);
-        final contentHash = UrlCanonicalizer.contentHash(
-          title: item.title,
-          publishedAt: item.publishedAt,
-        );
-        final candidateId = UrlCanonicalizer.idFromString(canonicalUrl);
+      final parsedPayloads = !kIsWeb && _useIsolateParser
+          ? await Isolate.run(
+              () => _parseAndClassifyFeed(
+                xmlBody: xmlBody,
+                linkSpecs: linkSpecs,
+              ),
+            )
+          : _parseAndClassifyFeed(
+              xmlBody: xmlBody,
+              linkSpecs: linkSpecs,
+              parser: _rssParser,
+              classifier: _classifier,
+            );
 
-        final relevances = examLinks.map((link) {
-          List<String> defaultTags;
-          try {
-            defaultTags = (jsonDecode(link.defaultTagsJson) as List<dynamic>)
-                .map((e) => e.toString())
-                .toList();
-          } catch (_) {
-            defaultTags = const [];
-          }
+      final batchItems = parsedPayloads
+          .map(
+            (payload) => FeedArticleUpsertItem(
+              candidateId: payload.candidateId,
+              canonicalUrl: payload.canonicalUrl,
+              contentHash: payload.contentHash,
+              title: payload.title,
+              author: payload.author,
+              rssSummary: payload.rssSummary,
+              fullContentHtml: payload.fullContentHtml,
+              fullContentStatus: payload.fullContentStatus,
+              imageUrl: payload.imageUrl,
+              publishedAt: payload.publishedAt,
+              readTimeMins: payload.readTimeMins,
+              sourceId: source.id,
+              guid: payload.guid,
+              examRelevances: payload.relevances
+                  .map(
+                    (rel) => ArticleExamRelevanceCompanion.insert(
+                      articleId: payload.candidateId,
+                      examId: rel.examId,
+                      relevanceScore: Value(rel.relevanceScore),
+                      syllabusTagsJson: Value(jsonEncode(rel.syllabusTags)),
+                      isNoiseDemoted: Value(rel.isNoiseDemoted),
+                    ),
+                  )
+                  .toList(growable: false),
+            ),
+          )
+          .toList(growable: false);
 
-          final result = _classifier.classify(
-            examId: link.examId,
-            title: item.title,
-            summary: item.summaryText,
-            sourcePriorityWeight: link.priorityWeight,
-            sourceDefaultTags: defaultTags,
-          );
-
-          return ArticleExamRelevanceCompanion.insert(
-            articleId: candidateId,
-            examId: link.examId,
-            relevanceScore: Value(result.relevanceScore),
-            syllabusTagsJson: Value(jsonEncode(result.syllabusTags)),
-            isNoiseDemoted: Value(result.isNoiseDemoted),
-          );
-        }).toList();
-
-        await _db.upsertArticleFromFeed(
-          candidateId: candidateId,
-          canonicalUrl: canonicalUrl,
-          contentHash: contentHash,
-          title: item.title,
-          author: item.author,
-          rssSummary: item.summaryText,
-          fullContentHtml: item.contentHtml,
-          fullContentStatus: item.contentHtml != null
-              ? FullContentStatus.extracted
-              : FullContentStatus.summaryOnly,
-          imageUrl: item.imageUrl,
-          publishedAt: item.publishedAt,
-          readTimeMins: item.readTimeMins,
-          sourceId: source.id,
-          guid: item.guid,
-          examRelevances: relevances,
-        );
-        ingested++;
-      }
+      final ingested = await _db.batchUpsertArticlesFromFeed(batchItems);
 
       await _db.updateSourceSyncState(
         sourceId: source.id,
@@ -356,14 +358,29 @@ class FeedRepository {
     bool forceRefresh = false,
   }) async {
     if (!forceRefresh &&
-        article.fullContentStatus == FullContentStatus.extracted &&
-        article.fullContentHtml != null) {
-      return ExtractedArticleResult(
-        status: FullContentStatus.extracted,
-        html: article.fullContentHtml,
-        imageUrl: article.imageUrl,
-        readTimeMins: article.readTimeMins,
-      );
+        article.fullContentStatus == FullContentStatus.extracted) {
+      if (article.fullContentHtml != null) {
+        return ExtractedArticleResult(
+          status: FullContentStatus.extracted,
+          html: article.fullContentHtml,
+          imageUrl: article.imageUrl,
+          readTimeMins: article.readTimeMins,
+        );
+      }
+
+      // Feed list queries omit fullContentHtml to keep memory bounded; hydrate
+      // cached extracted HTML from the DB before making any network request.
+      final cached = await _db
+          .watchArticleById(articleId: article.id, examId: article.examId)
+          .first;
+      if (cached?.fullContentHtml != null) {
+        return ExtractedArticleResult(
+          status: FullContentStatus.extracted,
+          html: cached!.fullContentHtml,
+          imageUrl: cached.imageUrl ?? article.imageUrl,
+          readTimeMins: cached.readTimeMins,
+        );
+      }
     }
 
     final result = await _extractor.extract(article.canonicalUrl);
@@ -560,4 +577,129 @@ class FeedRepository {
     bool replaceExisting = false,
   }) =>
       _db.importBackupSnapshot(snapshot, replaceExisting: replaceExisting);
+}
+
+class _ExamLinkSpec {
+  const _ExamLinkSpec({
+    required this.examId,
+    required this.defaultTagsJson,
+    required this.priorityWeight,
+  });
+
+  final String examId;
+  final String defaultTagsJson;
+  final int priorityWeight;
+}
+
+class _ParsedRelevancePayload {
+  const _ParsedRelevancePayload({
+    required this.examId,
+    required this.relevanceScore,
+    required this.syllabusTags,
+    required this.isNoiseDemoted,
+  });
+
+  final String examId;
+  final int relevanceScore;
+  final List<String> syllabusTags;
+  final bool isNoiseDemoted;
+}
+
+class _ParsedUpsertPayload {
+  const _ParsedUpsertPayload({
+    required this.candidateId,
+    required this.canonicalUrl,
+    required this.contentHash,
+    required this.title,
+    required this.author,
+    required this.rssSummary,
+    required this.fullContentHtml,
+    required this.fullContentStatus,
+    required this.imageUrl,
+    required this.publishedAt,
+    required this.readTimeMins,
+    required this.guid,
+    required this.relevances,
+  });
+
+  final String candidateId;
+  final String canonicalUrl;
+  final String contentHash;
+  final String title;
+  final String? author;
+  final String rssSummary;
+  final String? fullContentHtml;
+  final FullContentStatus fullContentStatus;
+  final String? imageUrl;
+  final DateTime publishedAt;
+  final int readTimeMins;
+  final String? guid;
+  final List<_ParsedRelevancePayload> relevances;
+}
+
+/// Parses raw RSS/Atom XML and classifies up to 40 items off the UI isolate.
+List<_ParsedUpsertPayload> _parseAndClassifyFeed({
+  required String xmlBody,
+  required List<_ExamLinkSpec> linkSpecs,
+  RssParserService? parser,
+  RuleClassifier? classifier,
+}) {
+  final effectiveParser = parser ?? RssParserService();
+  final effectiveClassifier = classifier ?? RuleClassifier();
+  final parsed = effectiveParser.parse(xmlBody, maxItems: 40);
+
+  final decodedLinks = linkSpecs.map((spec) {
+    List<String> defaultTags;
+    try {
+      defaultTags = (jsonDecode(spec.defaultTagsJson) as List<dynamic>)
+          .map((e) => e.toString())
+          .toList(growable: false);
+    } catch (_) {
+      defaultTags = const [];
+    }
+    return (spec: spec, defaultTags: defaultTags);
+  }).toList(growable: false);
+
+  return parsed.items.take(40).map((item) {
+    final canonicalUrl = UrlCanonicalizer.canonicalize(item.link);
+    final contentHash = UrlCanonicalizer.contentHash(
+      title: item.title,
+      publishedAt: item.publishedAt,
+    );
+    final candidateId = UrlCanonicalizer.idFromString(canonicalUrl);
+
+    final relevances = decodedLinks.map((entry) {
+      final result = effectiveClassifier.classify(
+        examId: entry.spec.examId,
+        title: item.title,
+        summary: item.summaryText,
+        sourcePriorityWeight: entry.spec.priorityWeight,
+        sourceDefaultTags: entry.defaultTags,
+      );
+      return _ParsedRelevancePayload(
+        examId: entry.spec.examId,
+        relevanceScore: result.relevanceScore,
+        syllabusTags: result.syllabusTags,
+        isNoiseDemoted: result.isNoiseDemoted,
+      );
+    }).toList(growable: false);
+
+    return _ParsedUpsertPayload(
+      candidateId: candidateId,
+      canonicalUrl: canonicalUrl,
+      contentHash: contentHash,
+      title: item.title,
+      author: item.author,
+      rssSummary: item.summaryText,
+      fullContentHtml: item.contentHtml,
+      fullContentStatus: item.contentHtml != null
+          ? FullContentStatus.extracted
+          : FullContentStatus.summaryOnly,
+      imageUrl: item.imageUrl,
+      publishedAt: item.publishedAt,
+      readTimeMins: item.readTimeMins,
+      guid: item.guid,
+      relevances: relevances,
+    );
+  }).toList(growable: false);
 }

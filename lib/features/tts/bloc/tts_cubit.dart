@@ -208,6 +208,11 @@ class TtsCubit extends Cubit<TtsState> {
     _speakEpoch++;
     await _engine.stop();
 
+    final needsContentLoad =
+        article.fullContentStatus == FullContentStatus.summaryOnly ||
+            (article.fullContentStatus == FullContentStatus.extracted &&
+                article.fullContentHtml == null);
+
     emit(
       state.copyWith(
         article: article,
@@ -216,14 +221,14 @@ class TtsCubit extends Cubit<TtsState> {
         wordStart: 0,
         wordEnd: 0,
         isPlaying: false,
-        isPreparing: article.fullContentStatus == FullContentStatus.summaryOnly,
+        isPreparing: needsContentLoad,
         isOverlayOpen: openOverlay,
         clearStatusNote: true,
       ),
     );
 
     var resolvedArticle = article;
-    if (article.fullContentStatus == FullContentStatus.summaryOnly) {
+    if (needsContentLoad) {
       await _repository.ensureFullContentLoaded(article);
       final refreshed = await _repository
           .watchArticle(articleId: article.id, examId: article.examId)

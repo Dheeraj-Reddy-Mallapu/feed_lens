@@ -166,6 +166,7 @@ class ArticleCard extends StatelessWidget {
                             article.imageUrl!,
                             width: 76,
                             height: 76,
+                            cacheWidth: 240,
                             fit: BoxFit.cover,
                             errorBuilder: (_, _, _) => const SizedBox.shrink(),
                           ),

@@ -161,6 +161,7 @@ class _DeckCardContent extends StatelessWidget {
             Positioned.fill(
               child: Image.network(
                 article.imageUrl!,
+                cacheWidth: 960,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),

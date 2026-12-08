@@ -1,6 +1,7 @@
 import 'package:feed_lens/app/bloc/app_cubit.dart';
 import 'package:feed_lens/app/theme/app_theme.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
+import 'package:feed_lens/core/network/html_table_sanitizer.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/ask_ai_service.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
@@ -44,6 +45,17 @@ class _ArticleReaderView extends StatefulWidget {
 
 class _ArticleReaderViewState extends State<_ArticleReaderView> {
   final ScrollController _scrollController = ScrollController();
+  String? _cachedRawHtml;
+  String? _cachedPreparedHtml;
+
+  String _prepareHtml(String rawHtml) {
+    if (identical(_cachedRawHtml, rawHtml) || _cachedRawHtml == rawHtml) {
+      return _cachedPreparedHtml ?? rawHtml;
+    }
+    _cachedRawHtml = rawHtml;
+    _cachedPreparedHtml = HtmlTableSanitizer.unwrapLayoutTablesInHtml(rawHtml);
+    return _cachedPreparedHtml!;
+  }
 
   @override
   void initState() {
@@ -255,6 +267,7 @@ class _ArticleReaderViewState extends State<_ArticleReaderView> {
                       borderRadius: BorderRadius.circular(14),
                       child: Image.network(
                         article.imageUrl!,
+                        cacheWidth: 1080,
                         fit: BoxFit.cover,
                         errorBuilder: (_, _, _) => const SizedBox.shrink(),
                       ),
@@ -294,7 +307,7 @@ class _ArticleReaderViewState extends State<_ArticleReaderView> {
                   if (article.fullContentHtml != null &&
                       article.fullContentHtml!.isNotEmpty)
                     HtmlWidget(
-                      article.fullContentHtml!,
+                      _prepareHtml(article.fullContentHtml!),
                       textStyle: TextStyle(
                         fontFamily: fontFamily,
                         color: palette.text,
@@ -917,6 +930,9 @@ Widget? _buildFormattedHtmlBlock({
 }) {
   final tag = element.localName?.toLowerCase();
   if (tag == 'table') {
+    if (HtmlTableSanitizer.isLayoutTable(element)) {
+      return null;
+    }
     return _StyledHtmlTableCard(
       tableElement: element,
       palette: palette,
@@ -1001,31 +1017,24 @@ class _StyledHtmlTableCard extends StatelessWidget {
   final Color accent;
   final double fontSize;
 
+  static const int _maxRenderRows = 120;
+  static const int _maxRenderCols = 20;
+
   @override
   Widget build(BuildContext context) {
-    final rawRows = tableElement.querySelectorAll('tr');
-    if (rawRows.isEmpty) return const SizedBox.shrink();
-
-    final parsedRows = <({bool isHeader, List<String> cells})>[];
-    var maxCols = 0;
-
-    for (var i = 0; i < rawRows.length; i++) {
-      final row = rawRows[i];
-      final cellEls = row.querySelectorAll('th, td');
-      final cells = cellEls
-          .map((c) => c.text.replaceAll(RegExp(r'\s+'), ' ').trim())
-          .toList();
-      if (cells.isEmpty) continue;
-      if (cells.length > maxCols) maxCols = cells.length;
-
-      final isHeader = row.querySelector('th') != null ||
-          (i == 0 && row.parent?.localName == 'thead');
-      parsedRows.add((isHeader: isHeader, cells: cells));
-    }
-
-    if (parsedRows.isEmpty || maxCols == 0) {
+    final parsed = HtmlTableSanitizer.parseDirectTable(tableElement);
+    if (parsed.rows.isEmpty || parsed.maxCols == 0) {
       return const SizedBox.shrink();
     }
+
+    final totalRows = parsed.rows.length;
+    final totalCols = parsed.maxCols;
+    final visibleRows = totalRows > _maxRenderRows
+        ? parsed.rows.sublist(0, _maxRenderRows)
+        : parsed.rows;
+    final visibleCols =
+        totalCols > _maxRenderCols ? _maxRenderCols : totalCols;
+    final isTruncated = totalRows > _maxRenderRows || totalCols > _maxRenderCols;
 
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 14),
@@ -1044,12 +1053,16 @@ class _StyledHtmlTableCard extends StatelessWidget {
               children: [
                 Icon(Icons.table_chart_outlined, size: 15, color: accent),
                 const SizedBox(width: 6),
-                Text(
-                  'Data Table · Swipe sideways to view all columns',
-                  style: TextStyle(
-                    color: accent,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w700,
+                Expanded(
+                  child: Text(
+                    isTruncated
+                        ? 'Data Table ($totalRows×$totalCols · showing first ${visibleRows.length}×$visibleCols)'
+                        : 'Data Table · Swipe sideways to view all columns',
+                    style: TextStyle(
+                      color: accent,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
               ],
@@ -1065,17 +1078,17 @@ class _StyledHtmlTableCard extends StatelessWidget {
                 ),
               ),
               children: [
-                for (var r = 0; r < parsedRows.length; r++)
+                for (var r = 0; r < visibleRows.length; r++)
                   TableRow(
                     decoration: BoxDecoration(
-                      color: parsedRows[r].isHeader
+                      color: visibleRows[r].isHeader
                           ? accent.withValues(alpha: 0.07)
                           : (r.isOdd
                               ? palette.mutedText.withValues(alpha: 0.04)
                               : Colors.transparent),
                     ),
                     children: [
-                      for (var c = 0; c < maxCols; c++)
+                      for (var c = 0; c < visibleCols; c++)
                         ConstrainedBox(
                           constraints: const BoxConstraints(
                             minWidth: 72,
@@ -1087,13 +1100,13 @@ class _StyledHtmlTableCard extends StatelessWidget {
                               vertical: 8,
                             ),
                             child: Text(
-                              c < parsedRows[r].cells.length
-                                  ? parsedRows[r].cells[c]
+                              c < visibleRows[r].cells.length
+                                  ? visibleRows[r].cells[c]
                                   : '',
                               style: TextStyle(
                                 color: palette.text,
                                 fontSize: (fontSize - 2.5).clamp(12, 16),
-                                fontWeight: parsedRows[r].isHeader
+                                fontWeight: visibleRows[r].isHeader
                                     ? FontWeight.w700
                                     : FontWeight.w400,
                                 height: 1.35,

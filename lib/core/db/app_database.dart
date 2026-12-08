@@ -18,6 +18,40 @@ LazyDatabase _openConnection() {
   });
 }
 
+class FeedArticleUpsertItem {
+  const FeedArticleUpsertItem({
+    required this.candidateId,
+    required this.canonicalUrl,
+    required this.contentHash,
+    required this.title,
+    required this.author,
+    required this.rssSummary,
+    required this.fullContentHtml,
+    required this.fullContentStatus,
+    required this.imageUrl,
+    required this.publishedAt,
+    required this.readTimeMins,
+    required this.sourceId,
+    required this.guid,
+    required this.examRelevances,
+  });
+
+  final String candidateId;
+  final String canonicalUrl;
+  final String contentHash;
+  final String title;
+  final String? author;
+  final String rssSummary;
+  final String? fullContentHtml;
+  final FullContentStatus fullContentStatus;
+  final String? imageUrl;
+  final DateTime publishedAt;
+  final int readTimeMins;
+  final String sourceId;
+  final String? guid;
+  final List<ArticleExamRelevanceCompanion> examRelevances;
+}
+
 @DriftDatabase(
   tables: [
     Exams,
@@ -287,6 +321,14 @@ class AppDatabase extends _$AppDatabase {
   // Articles & Cross-Exam Deduplication
   // ---------------------------------------------------------------------------
 
+  static const String _articleListColumns = '''
+    a.id, a.canonical_url, a.title, a.author, a.rss_summary,
+    NULL AS full_content_html, a.full_content_status, a.image_url,
+    a.published_at, a.read_time_mins, a.is_read, a.read_at,
+    a.is_bookmarked, a.bookmarked_at, a.reading_progress,
+    a.tts_segment_index, a.tts_total_segments
+  ''';
+
   Future<String> upsertArticleFromFeed({
     required String candidateId,
     required String canonicalUrl,
@@ -304,86 +346,124 @@ class AppDatabase extends _$AppDatabase {
     required List<ArticleExamRelevanceCompanion> examRelevances,
   }) async {
     return transaction(() async {
-      // Deduplicate primarily by canonicalUrl, secondarily by contentHash
-      Article? existing = await (select(articles)
-            ..where((a) => a.canonicalUrl.equals(canonicalUrl)))
-          .getSingleOrNull();
-
-      existing ??= await (select(articles)
-            ..where((a) => a.contentHash.equals(contentHash))
-            ..limit(1))
-          .getSingleOrNull();
-
-      late final String articleId;
-      if (existing != null) {
-        articleId = existing.id;
-        // Preserve existing read/bookmark/extracted state! Only enrich missing image/content.
-        final shouldUpgradeContent = existing.fullContentHtml == null &&
-            fullContentHtml != null &&
-            fullContentHtml.isNotEmpty;
-        final shouldFixTimestamp =
-            existing.publishedAt.difference(publishedAt).inMinutes.abs() > 1;
-        await (update(articles)..where((a) => a.id.equals(articleId))).write(
-          ArticlesCompanion(
-            publishedAt:
-                shouldFixTimestamp ? Value(publishedAt) : const Value.absent(),
-            imageUrl: existing.imageUrl == null && imageUrl != null
-                ? Value(imageUrl)
-                : const Value.absent(),
-            fullContentHtml: shouldUpgradeContent
-                ? Value(fullContentHtml)
-                : const Value.absent(),
-            fullContentStatus: shouldUpgradeContent
-                ? Value(fullContentStatus.code)
-                : const Value.absent(),
-            readTimeMins: shouldUpgradeContent
-                ? Value(readTimeMins)
-                : const Value.absent(),
-          ),
-        );
-      } else {
-        articleId = candidateId;
-        await into(articles).insert(
-          ArticlesCompanion.insert(
-            id: articleId,
-            canonicalUrl: canonicalUrl,
-            contentHash: contentHash,
-            title: title,
-            author: Value(author),
-            rssSummary: Value(rssSummary),
-            fullContentHtml: Value(fullContentHtml),
-            fullContentStatus: Value(fullContentStatus.code),
-            imageUrl: Value(imageUrl),
-            publishedAt: publishedAt,
-            readTimeMins: Value(readTimeMins),
-          ),
-        );
-        await _syncFtsRow(
-          articleId: articleId,
+      return _upsertSingleFeedItemInTx(
+        FeedArticleUpsertItem(
+          candidateId: candidateId,
+          canonicalUrl: canonicalUrl,
+          contentHash: contentHash,
           title: title,
+          author: author,
           rssSummary: rssSummary,
-          fullText: _stripHtmlForFts(fullContentHtml ?? rssSummary),
-          author: author ?? '',
-        );
-      }
-
-      await into(articleSources).insertOnConflictUpdate(
-        ArticleSourcesCompanion.insert(
-          articleId: articleId,
+          fullContentHtml: fullContentHtml,
+          fullContentStatus: fullContentStatus,
+          imageUrl: imageUrl,
+          publishedAt: publishedAt,
+          readTimeMins: readTimeMins,
           sourceId: sourceId,
-          guid: Value(guid),
-          fetchedAt: DateTime.now(),
+          guid: guid,
+          examRelevances: examRelevances,
         ),
       );
+    });
+  }
 
-      for (final rel in examRelevances) {
-        await into(articleExamRelevance).insertOnConflictUpdate(
-          rel.copyWith(articleId: Value(articleId)),
+  Future<int> batchUpsertArticlesFromFeed(
+    List<FeedArticleUpsertItem> items,
+  ) async {
+    if (items.isEmpty) return 0;
+    return transaction(() async {
+      for (final item in items) {
+        await _upsertSingleFeedItemInTx(item);
+      }
+      return items.length;
+    });
+  }
+
+  Future<String> _upsertSingleFeedItemInTx(FeedArticleUpsertItem item) async {
+    Article? existing = await (select(articles)
+          ..where((a) => a.canonicalUrl.equals(item.canonicalUrl)))
+        .getSingleOrNull();
+
+    existing ??= await (select(articles)
+          ..where((a) => a.contentHash.equals(item.contentHash))
+          ..limit(1))
+        .getSingleOrNull();
+
+    late final String articleId;
+    if (existing != null) {
+      articleId = existing.id;
+      final shouldUpgradeContent = existing.fullContentHtml == null &&
+          item.fullContentHtml != null &&
+          item.fullContentHtml!.isNotEmpty;
+      final shouldAddImage =
+          existing.imageUrl == null && item.imageUrl != null;
+      final shouldFixTimestamp =
+          existing.publishedAt.difference(item.publishedAt).inMinutes.abs() > 5;
+      if (shouldUpgradeContent || shouldAddImage || shouldFixTimestamp) {
+        await (update(articles)..where((a) => a.id.equals(articleId))).write(
+          ArticlesCompanion(
+            publishedAt: shouldFixTimestamp
+                ? Value(item.publishedAt)
+                : const Value.absent(),
+            imageUrl:
+                shouldAddImage ? Value(item.imageUrl) : const Value.absent(),
+            fullContentHtml: shouldUpgradeContent
+                ? Value(item.fullContentHtml)
+                : const Value.absent(),
+            fullContentStatus: shouldUpgradeContent
+                ? Value(item.fullContentStatus.code)
+                : const Value.absent(),
+            readTimeMins: shouldUpgradeContent
+                ? Value(item.readTimeMins)
+                : const Value.absent(),
+          ),
         );
       }
+    } else {
+      articleId = item.candidateId;
+      await into(articles).insert(
+        ArticlesCompanion.insert(
+          id: articleId,
+          canonicalUrl: item.canonicalUrl,
+          contentHash: item.contentHash,
+          title: item.title,
+          author: Value(item.author),
+          rssSummary: Value(item.rssSummary),
+          fullContentHtml: Value(item.fullContentHtml),
+          fullContentStatus: Value(item.fullContentStatus.code),
+          imageUrl: Value(item.imageUrl),
+          publishedAt: item.publishedAt,
+          readTimeMins: Value(item.readTimeMins),
+        ),
+      );
+      await _syncFtsRow(
+        articleId: articleId,
+        title: item.title,
+        rssSummary: item.rssSummary,
+        fullText:
+            _stripHtmlForFts(item.fullContentHtml ?? item.rssSummary),
+        author: item.author ?? '',
+      );
+    }
 
-      return articleId;
-    });
+    await into(articleSources).insert(
+      ArticleSourcesCompanion.insert(
+        articleId: articleId,
+        sourceId: item.sourceId,
+        guid: Value(item.guid),
+        fetchedAt: DateTime.now(),
+      ),
+      mode: InsertMode.insertOrIgnore,
+    );
+
+    for (final rel in item.examRelevances) {
+      await into(articleExamRelevance).insert(
+        rel.copyWith(articleId: Value(articleId)),
+        mode: InsertMode.insertOrIgnore,
+      );
+    }
+
+    return articleId;
   }
 
   Future<void> _syncFtsRow({
@@ -451,7 +531,7 @@ class AppDatabase extends _$AppDatabase {
 
     final sql = '''
       SELECT
-        a.*,
+        $_articleListColumns,
         aer.exam_id AS ctx_exam_id,
         aer.relevance_score,
         aer.syllabus_tags_json,
@@ -544,7 +624,7 @@ class AppDatabase extends _$AppDatabase {
 
     final sql = '''
       SELECT
-        a.*,
+        $_articleListColumns,
         COALESCE(MIN(aer.exam_id), 'upsc_cse') AS ctx_exam_id,
         COALESCE(MAX(aer.relevance_score), 50) AS relevance_score,
         COALESCE(MAX(aer.syllabus_tags_json), '[]') AS syllabus_tags_json,
@@ -769,7 +849,7 @@ class AppDatabase extends _$AppDatabase {
 
     final sql = '''
       SELECT
-        a.*,
+        $_articleListColumns,
         aer.exam_id AS ctx_exam_id,
         aer.relevance_score,
         aer.syllabus_tags_json,
@@ -816,7 +896,7 @@ class AppDatabase extends _$AppDatabase {
 
     final sql = '''
       SELECT
-        a.*,
+        $_articleListColumns,
         aer.exam_id AS ctx_exam_id,
         aer.relevance_score,
         aer.syllabus_tags_json,
@@ -902,7 +982,7 @@ class AppDatabase extends _$AppDatabase {
 
     final sql = '''
       SELECT
-        a.*,
+        $_articleListColumns,
         COALESCE(MIN(aer.exam_id), 'upsc_cse') AS ctx_exam_id,
         COALESCE(MAX(aer.relevance_score), 50) AS relevance_score,
         COALESCE(MAX(aer.syllabus_tags_json), '[]') AS syllabus_tags_json,

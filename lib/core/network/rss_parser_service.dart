@@ -43,16 +43,16 @@ class RssParserService {
     r'&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)',
   );
 
-  ParsedFeed parse(String rawXml) {
+  ParsedFeed parse(String rawXml, {int maxItems = 40}) {
     final sanitized = _sanitizeXml(rawXml);
     final doc = XmlDocument.parse(sanitized);
     final root = doc.rootElement;
     final rootName = root.name.local.toLowerCase();
 
     if (rootName == 'feed') {
-      return _parseAtom(root);
+      return _parseAtom(root, maxItems: maxItems);
     }
-    return _parseRssOrRdf(root);
+    return _parseRssOrRdf(root, maxItems: maxItems);
   }
 
   String _sanitizeXml(String raw) {
@@ -83,7 +83,7 @@ class RssParserService {
     return buffer.toString();
   }
 
-  ParsedFeed _parseRssOrRdf(XmlElement root) {
+  ParsedFeed _parseRssOrRdf(XmlElement root, {int maxItems = 40}) {
     final channel = root.getElement('channel') ?? root;
     final feedTitle = _textOf(channel, 'title') ?? 'RSS Feed';
     final siteUrl = _textOf(channel, 'link') ?? '';
@@ -95,6 +95,7 @@ class RssParserService {
 
     final items = <ParsedFeedItem>[];
     for (final item in itemElements) {
+      if (items.length >= maxItems) break;
       final title = _cleanPlainText(_textOf(item, 'title') ?? '');
       final link = (_textOf(item, 'link') ?? _textOf(item, 'guid') ?? '').trim();
       if (title.isEmpty || link.isEmpty) continue;
@@ -105,22 +106,23 @@ class RssParserService {
       );
       final encodedContent = _textOfLocal(item, 'encoded');
       final description = _textOf(item, 'description') ?? '';
-      final rawHtml = (encodedContent != null && encodedContent.trim().isNotEmpty)
-          ? encodedContent
-          : description;
+      final hasEncoded = encodedContent != null && encodedContent.trim().isNotEmpty;
+      final rawHtml = hasEncoded ? encodedContent : description;
 
-      final plainSummary = _cleanPlainText(
-        description.isNotEmpty ? description : rawHtml,
-      );
-      final contentHtml = _hasRichBody(encodedContent, description)
-          ? rawHtml.trim()
-          : null;
+      final encodedPlain = hasEncoded ? _cleanPlainText(encodedContent) : '';
+      final descPlain = description.isNotEmpty ? _cleanPlainText(description) : '';
+      final primaryPlain = encodedPlain.isNotEmpty ? encodedPlain : descPlain;
+      final plainSummary = descPlain.isNotEmpty ? descPlain : encodedPlain;
+      final contentHtml =
+          _countWordsInPlain(primaryPlain) > 140 ? rawHtml.trim() : null;
 
       final imageUrl = _extractImageUrl(item, rawHtml);
       final pubDateRaw =
           _textOf(item, 'pubDate') ?? _textOfLocal(item, 'date') ?? '';
       final publishedAt = parseDate(pubDateRaw);
-      final wordCount = _countWords(contentHtml ?? plainSummary);
+      final wordCount = _countWordsInPlain(
+        contentHtml != null ? primaryPlain : plainSummary,
+      );
 
       items.add(
         ParsedFeedItem(
@@ -140,7 +142,7 @@ class RssParserService {
     return ParsedFeed(title: feedTitle, siteUrl: siteUrl, items: items);
   }
 
-  ParsedFeed _parseAtom(XmlElement feed) {
+  ParsedFeed _parseAtom(XmlElement feed, {int maxItems = 40}) {
     final feedTitle = _cleanPlainText(_textOf(feed, 'title') ?? 'Atom Feed');
     String siteUrl = '';
     for (final linkEl in feed.findElements('link')) {
@@ -153,6 +155,7 @@ class RssParserService {
 
     final items = <ParsedFeedItem>[];
     for (final entry in feed.findElements('entry')) {
+      if (items.length >= maxItems) break;
       final title = _cleanPlainText(_textOf(entry, 'title') ?? '');
       String link = '';
       for (final linkEl in entry.findElements('link')) {
@@ -174,17 +177,19 @@ class RssParserService {
       final summaryRaw = _textOf(entry, 'summary') ?? '';
       final rawHtml = contentRaw.isNotEmpty ? contentRaw : summaryRaw;
 
-      final plainSummary = _cleanPlainText(
-        summaryRaw.isNotEmpty ? summaryRaw : contentRaw,
-      );
-      final contentHtml = _hasRichBody(contentRaw, summaryRaw)
-          ? rawHtml.trim()
-          : null;
+      final contentPlain = contentRaw.isNotEmpty ? _cleanPlainText(contentRaw) : '';
+      final summaryPlain = summaryRaw.isNotEmpty ? _cleanPlainText(summaryRaw) : '';
+      final primaryPlain = contentPlain.isNotEmpty ? contentPlain : summaryPlain;
+      final plainSummary = summaryPlain.isNotEmpty ? summaryPlain : contentPlain;
+      final contentHtml =
+          _countWordsInPlain(primaryPlain) > 140 ? rawHtml.trim() : null;
       final imageUrl = _extractImageUrl(entry, rawHtml);
       final dateRaw =
           _textOf(entry, 'published') ?? _textOf(entry, 'updated') ?? '';
       final publishedAt = parseDate(dateRaw);
-      final wordCount = _countWords(contentHtml ?? plainSummary);
+      final wordCount = _countWordsInPlain(
+        contentHtml != null ? primaryPlain : plainSummary,
+      );
 
       items.add(
         ParsedFeedItem(
@@ -204,9 +209,9 @@ class RssParserService {
     return ParsedFeed(title: feedTitle, siteUrl: siteUrl, items: items);
   }
 
-  bool _hasRichBody(String? primary, String secondary) {
-    final text = _cleanPlainText(primary ?? secondary);
-    return text.split(RegExp(r'\s+')).length > 140;
+  int _countWordsInPlain(String plain) {
+    if (plain.isEmpty) return 0;
+    return plain.split(RegExp(r'\s+')).length;
   }
 
   String? _extractImageUrl(XmlElement item, String htmlSnippet) {
@@ -340,16 +345,14 @@ class RssParserService {
   }
 
   String _cleanPlainText(String htmlOrText) {
-    if (htmlOrText.trim().isEmpty) return '';
-    final doc = html_parser.parse(htmlOrText);
-    return (doc.body?.text ?? '')
+    final trimmed = htmlOrText.trim();
+    if (trimmed.isEmpty) return '';
+    if (!trimmed.contains('<') && !trimmed.contains('&')) {
+      return trimmed.replaceAll(RegExp(r'\s+'), ' ');
+    }
+    final doc = html_parser.parseFragment(trimmed);
+    return (doc.text ?? '')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-  }
-
-  int _countWords(String htmlOrText) {
-    final plain = _cleanPlainText(htmlOrText);
-    if (plain.isEmpty) return 0;
-    return plain.split(RegExp(r'\s+')).length;
   }
 }

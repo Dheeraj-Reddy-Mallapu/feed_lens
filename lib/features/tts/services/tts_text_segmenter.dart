@@ -1,5 +1,6 @@
 import 'package:equatable/equatable.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
+import 'package:feed_lens/core/network/html_table_sanitizer.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
@@ -68,6 +69,12 @@ class TtsTextSegmenter {
       final tag = el.localName?.toLowerCase() ?? '';
 
       if (tag == 'table') {
+        if (HtmlTableSanitizer.isLayoutTable(el)) {
+          for (final child in el.children) {
+            walk(child);
+          }
+          return;
+        }
         final summary = _describeTable(el);
         out.add(
           TtsSegment.skipped(
@@ -75,7 +82,7 @@ class TtsTextSegmenter {
             skipReason: 'Table skipped in audio — tap Open Article to view',
           ),
         );
-        return; // Do not recurse into table cells
+        return; // Do not recurse into genuine data table cells
       }
 
       if (tag == 'pre') {
@@ -123,16 +130,13 @@ class TtsTextSegmenter {
   }
 
   static String _describeTable(dom.Element table) {
-    final rows = table.querySelectorAll('tr');
-    var maxCols = 0;
-    for (final row in rows) {
-      final cols = row.querySelectorAll('th, td').length;
-      if (cols > maxCols) maxCols = cols;
-    }
+    final parsed = HtmlTableSanitizer.parseDirectTable(table);
+    final rows = parsed.rows;
+    final maxCols = parsed.maxCols;
 
-    final headers = table
-        .querySelectorAll('th')
-        .map((th) => th.text.replaceAll(RegExp(r'\s+'), ' ').trim())
+    final headers = rows
+        .where((r) => r.isHeader)
+        .expand((r) => r.cells)
         .where((t) => t.isNotEmpty)
         .take(3)
         .toList();

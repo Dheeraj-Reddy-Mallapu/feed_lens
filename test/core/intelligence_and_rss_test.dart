@@ -2,10 +2,13 @@ import 'package:feed_lens/core/intelligence/rule_classifier.dart';
 import 'package:feed_lens/core/intelligence/url_canonicalizer.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/core/network/dio_client.dart';
+import 'package:feed_lens/core/network/html_table_sanitizer.dart';
 import 'package:feed_lens/core/network/readability_extractor.dart';
 import 'package:feed_lens/core/network/rss_parser_service.dart';
 import 'package:feed_lens/core/opml/opml_service.dart';
+import 'package:feed_lens/features/tts/services/tts_text_segmenter.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:html/parser.dart' as html_parser;
 
 void main() {
   group('UrlCanonicalizer', () {
@@ -192,6 +195,74 @@ void main() {
         'https://www.thehindu.com/opinion/editorial/feeder/default.rss',
       );
       expect(parsed.first.category, 'Editorial');
+    });
+  });
+
+  group('HtmlTableSanitizer & nested tables', () {
+    const rbiLayoutHtml = '''
+      <table class="td" width="100%">
+        <tr>
+          <td>
+            <p>The result of the auction of State Government Securities held today is as under:</p>
+            <table class="tablebg">
+              <tr><th>State</th><th>Notified Amount</th><th>Cut-off Yield</th></tr>
+              <tr><td>ASSAM SGS 2037</td><td>1000</td><td>8.00%</td></tr>
+              <tr><td>BIHAR SGS 2044</td><td>2000</td><td>8.06%</td></tr>
+            </table>
+            <p>Note: Partial allotment applies to select states.</p>
+          </td>
+        </tr>
+      </table>
+    ''';
+
+    test('unwraps outer layout table while preserving inner data table intact',
+        () {
+      final clean = HtmlTableSanitizer.unwrapLayoutTablesInHtml(rbiLayoutHtml);
+      final doc = html_parser.parseFragment(clean);
+      final tables = doc.querySelectorAll('table');
+      expect(tables, hasLength(1));
+
+      final parsed = HtmlTableSanitizer.parseDirectTable(tables.single);
+      expect(parsed.rows, hasLength(3));
+      expect(parsed.maxCols, 3);
+      expect(parsed.rows.first.isHeader, isTrue);
+      expect(clean, contains('The result of the auction'));
+      expect(clean, contains('Note: Partial allotment applies'));
+    });
+
+    test('TtsTextSegmenter reads prose around nested table and skips only inner data table',
+        () {
+      final article = ExamFeedArticle(
+        id: 'art_rbi',
+        canonicalUrl: 'https://rbi.org.in/pr1',
+        title: 'State Government Securities Auction',
+        rssSummary: 'Summary.',
+        fullContentHtml: rbiLayoutHtml,
+        fullContentStatus: FullContentStatus.extracted,
+        publishedAt: DateTime(2026, 12, 8, 18, 0),
+        readTimeMins: 2,
+        isRead: false,
+        isBookmarked: false,
+        readingProgress: 0.0,
+        sourceTitle: 'RBI Press Releases',
+        sourcePublisher: 'Reserve Bank of India',
+        isOfficialGov: true,
+        otherExamShortNames: const [],
+        examId: 'bank_exams',
+        relevanceScore: 95,
+        syllabusTags: const ['RBI'],
+        isNoiseDemoted: false,
+      );
+
+      final segments = TtsTextSegmenter.buildSegments(article);
+      final speechTexts =
+          segments.where((s) => s.isSpeech).map((s) => s.text).join(' ');
+      final skipped = segments.where((s) => s.isSkipped).toList();
+
+      expect(speechTexts, contains('The result of the auction'));
+      expect(speechTexts, contains('Partial allotment'));
+      expect(skipped, hasLength(1));
+      expect(skipped.single.text, contains('3 rows × 3 cols'));
     });
   });
 }

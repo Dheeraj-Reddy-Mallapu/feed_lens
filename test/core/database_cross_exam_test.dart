@@ -1,10 +1,11 @@
 import 'dart:convert';
 
-import 'package:drift/drift.dart' hide isNotNull;
+import 'package:drift/drift.dart' hide isNotNull, isNull;
 import 'package:drift/native.dart';
 import 'package:feed_lens/core/db/app_database.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/core/network/dio_client.dart';
+import 'package:feed_lens/core/network/readability_extractor.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/backup_service.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
@@ -324,4 +325,89 @@ void main() {
     final hits = await dbB.searchArticles(query: 'extracted');
     expect(hits.map((e) => e.id), ['art_bak']);
   });
+
+  test(
+      'batchUpsertArticlesFromFeed projects light list rows and hydrates cached HTML without network',
+      () async {
+    final now = DateTime(2026, 12, 8, 9, 0);
+    final inserted = await db.batchUpsertArticlesFromFeed([
+      FeedArticleUpsertItem(
+        candidateId: 'art_batch_1',
+        canonicalUrl: 'https://example.com/batch-1',
+        contentHash: 'batch_hash_1',
+        title: 'Batch Cached Article',
+        author: 'Desk',
+        rssSummary: 'Concise summary.',
+        fullContentHtml: '<p>Full cached body paragraph.</p>',
+        fullContentStatus: FullContentStatus.extracted,
+        imageUrl: 'https://example.com/img.jpg',
+        publishedAt: now,
+        readTimeMins: 2,
+        sourceId: 'the_hindu_editorial',
+        guid: 'g_batch_1',
+        examRelevances: [
+          ArticleExamRelevanceCompanion.insert(
+            articleId: 'art_batch_1',
+            examId: 'upsc_cse',
+          ),
+        ],
+      ),
+      FeedArticleUpsertItem(
+        candidateId: 'art_batch_dup',
+        canonicalUrl: 'https://example.com/batch-1',
+        contentHash: 'batch_hash_1',
+        title: 'Batch Cached Article Duplicate',
+        author: 'Desk',
+        rssSummary: 'Concise summary.',
+        fullContentHtml: null,
+        fullContentStatus: FullContentStatus.summaryOnly,
+        imageUrl: null,
+        publishedAt: now,
+        readTimeMins: 2,
+        sourceId: 'the_hindu_editorial',
+        guid: 'g_batch_dup',
+        examRelevances: [
+          ArticleExamRelevanceCompanion.insert(
+            articleId: 'art_batch_dup',
+            examId: 'upsc_cse',
+          ),
+        ],
+      ),
+    ]);
+    expect(inserted, 2);
+
+    final listProjection =
+        await db.watchArticlesForExam(examId: 'upsc_cse').first;
+    expect(listProjection.length, 1);
+    expect(listProjection.single.id, 'art_batch_1');
+    expect(listProjection.single.fullContentStatus, FullContentStatus.extracted);
+    expect(listProjection.single.fullContentHtml, isNull);
+
+    final extractor = _CountingReadabilityExtractor();
+    final repo = FeedRepository(
+      db: db,
+      dio: DioClient.create(),
+      extractor: extractor,
+    );
+
+    final hydrated = await repo.ensureFullContentLoaded(listProjection.single);
+    expect(extractor.calls, 0);
+    expect(hydrated.status, FullContentStatus.extracted);
+    expect(hydrated.html, '<p>Full cached body paragraph.</p>');
+  });
+}
+
+class _CountingReadabilityExtractor extends ReadabilityExtractor {
+  _CountingReadabilityExtractor() : super(DioClient.create());
+
+  int calls = 0;
+
+  @override
+  Future<ExtractedArticleResult> extract(String url) async {
+    calls++;
+    return const ExtractedArticleResult(
+      status: FullContentStatus.failed,
+      readTimeMins: 1,
+    );
+  }
 }

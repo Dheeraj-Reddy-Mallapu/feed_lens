@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
+import 'package:feed_lens/core/network/html_table_sanitizer.dart';
 import 'package:html/dom.dart' as dom;
 import 'package:html/parser.dart' as html_parser;
 
@@ -254,6 +255,9 @@ class ReadabilityExtractor {
         img.attributes['src'] = resolved;
       }
     }
+
+    // Unwrap legacy layout wrapper tables (e.g. gov portals) while keeping real data tables intact.
+    HtmlTableSanitizer.unwrapLayoutTables(root);
   }
 
   String? _resolveUrl(String? raw, Uri? baseUri) {
