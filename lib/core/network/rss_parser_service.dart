@@ -43,16 +43,20 @@ class RssParserService {
     r'&(?!(amp|lt|gt|quot|apos|#\d+|#x[0-9a-fA-F]+);)',
   );
 
-  ParsedFeed parse(String rawXml, {int maxItems = 40}) {
+  ParsedFeed parse(
+    String rawXml, {
+    int maxItems = 40,
+    String? sourceUrl,
+  }) {
     final sanitized = _sanitizeXml(rawXml);
     final doc = XmlDocument.parse(sanitized);
     final root = doc.rootElement;
     final rootName = root.name.local.toLowerCase();
 
     if (rootName == 'feed') {
-      return _parseAtom(root, maxItems: maxItems);
+      return _parseAtom(root, maxItems: maxItems, sourceUrl: sourceUrl);
     }
-    return _parseRssOrRdf(root, maxItems: maxItems);
+    return _parseRssOrRdf(root, maxItems: maxItems, sourceUrl: sourceUrl);
   }
 
   String _sanitizeXml(String raw) {
@@ -83,10 +87,15 @@ class RssParserService {
     return buffer.toString();
   }
 
-  ParsedFeed _parseRssOrRdf(XmlElement root, {int maxItems = 40}) {
+  ParsedFeed _parseRssOrRdf(
+    XmlElement root, {
+    int maxItems = 40,
+    String? sourceUrl,
+  }) {
     final channel = root.getElement('channel') ?? root;
     final feedTitle = _textOf(channel, 'title') ?? 'RSS Feed';
     final siteUrl = _textOf(channel, 'link') ?? '';
+    final defaultTz = _inferDefaultTimezoneOffset(sourceUrl, siteUrl);
 
     final itemElements = <XmlElement>[
       ...channel.findElements('item'),
@@ -119,7 +128,10 @@ class RssParserService {
       final imageUrl = _extractImageUrl(item, rawHtml);
       final pubDateRaw =
           _textOf(item, 'pubDate') ?? _textOfLocal(item, 'date') ?? '';
-      final publishedAt = parseDate(pubDateRaw);
+      final itemTz =
+          defaultTz ?? _inferDefaultTimezoneOffset(link, null);
+      final publishedAt =
+          parseDate(pubDateRaw, defaultTimezoneOffset: itemTz);
       final wordCount = _countWordsInPlain(
         contentHtml != null ? primaryPlain : plainSummary,
       );
@@ -142,7 +154,11 @@ class RssParserService {
     return ParsedFeed(title: feedTitle, siteUrl: siteUrl, items: items);
   }
 
-  ParsedFeed _parseAtom(XmlElement feed, {int maxItems = 40}) {
+  ParsedFeed _parseAtom(
+    XmlElement feed, {
+    int maxItems = 40,
+    String? sourceUrl,
+  }) {
     final feedTitle = _cleanPlainText(_textOf(feed, 'title') ?? 'Atom Feed');
     String siteUrl = '';
     for (final linkEl in feed.findElements('link')) {
@@ -152,6 +168,7 @@ class RssParserService {
         break;
       }
     }
+    final defaultTz = _inferDefaultTimezoneOffset(sourceUrl, siteUrl);
 
     final items = <ParsedFeedItem>[];
     for (final entry in feed.findElements('entry')) {
@@ -186,7 +203,8 @@ class RssParserService {
       final imageUrl = _extractImageUrl(entry, rawHtml);
       final dateRaw =
           _textOf(entry, 'published') ?? _textOf(entry, 'updated') ?? '';
-      final publishedAt = parseDate(dateRaw);
+      final entryTz = defaultTz ?? _inferDefaultTimezoneOffset(link, null);
+      final publishedAt = parseDate(dateRaw, defaultTimezoneOffset: entryTz);
       final wordCount = _countWordsInPlain(
         contentHtml != null ? primaryPlain : plainSummary,
       );
@@ -257,15 +275,47 @@ class RssParserService {
     r'\s+([+-]\d{2}:?\d{2}|Z|IST|GMT|UTC|EST|EDT|CST|CDT|PST|PDT)$',
     caseSensitive: false,
   );
+  static final _isoHasTzRegex = RegExp(
+    r'(?:Z|[+-]\d{2}:?\d{2})$',
+    caseSensitive: false,
+  );
 
-  DateTime parseDate(String raw) {
+  Duration? _inferDefaultTimezoneOffset(String? sourceUrl, String? siteUrl) {
+    for (final raw in [sourceUrl, siteUrl]) {
+      if (raw == null || raw.isEmpty) continue;
+      final host = Uri.tryParse(raw.trim())?.host.toLowerCase() ?? '';
+      // Indian institutional RSS feeds (e.g., RBI) often emit IST wall-clock
+      // times without an explicit +0530/IST suffix.
+      if (host.endsWith('.in') || host == 'in') {
+        return const Duration(hours: 5, minutes: 30);
+      }
+    }
+    return null;
+  }
+
+  DateTime parseDate(String raw, {Duration? defaultTimezoneOffset}) {
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return DateTime.now();
 
     final iso = DateTime.tryParse(trimmed);
-    if (iso != null) return iso.toLocal();
+    if (iso != null) {
+      if (!_isoHasTzRegex.hasMatch(trimmed) && defaultTimezoneOffset != null) {
+        final wallUtc = DateTime.utc(
+          iso.year,
+          iso.month,
+          iso.day,
+          iso.hour,
+          iso.minute,
+          iso.second,
+          iso.millisecond,
+          iso.microsecond,
+        );
+        return wallUtc.subtract(defaultTimezoneOffset).toLocal();
+      }
+      return iso.toLocal();
+    }
 
-    Duration tzOffset = Duration.zero;
+    Duration? tzOffset;
     var datePart = trimmed;
 
     final tzMatch = _tzTokenRegex.firstMatch(trimmed);
@@ -273,6 +323,8 @@ class RssParserService {
       final token = tzMatch.group(1)!.toUpperCase();
       datePart = trimmed.substring(0, tzMatch.start).trim();
       tzOffset = _parseTimezoneOffset(token);
+    } else {
+      tzOffset = defaultTimezoneOffset;
     }
 
     const patterns = [
@@ -286,10 +338,11 @@ class RssParserService {
       'dd MMM yyyy',
     ];
 
+    final effectiveOffset = tzOffset ?? Duration.zero;
     for (final pattern in patterns) {
       try {
         final wallUtc = DateFormat(pattern, 'en_US').parseUtc(datePart);
-        final actualUtc = wallUtc.subtract(tzOffset);
+        final actualUtc = wallUtc.subtract(effectiveOffset);
         return actualUtc.toLocal();
       } catch (_) {
         // try next pattern

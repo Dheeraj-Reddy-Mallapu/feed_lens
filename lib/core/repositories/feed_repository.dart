@@ -280,11 +280,13 @@ class FeedRepository {
           ? await Isolate.run(
               () => _parseAndClassifyFeed(
                 xmlBody: xmlBody,
+                sourceUrl: source.feedUrl,
                 linkSpecs: linkSpecs,
               ),
             )
           : _parseAndClassifyFeed(
               xmlBody: xmlBody,
+              sourceUrl: source.feedUrl,
               linkSpecs: linkSpecs,
               parser: _rssParser,
               classifier: _classifier,
@@ -640,13 +642,18 @@ class _ParsedUpsertPayload {
 /// Parses raw RSS/Atom XML and classifies up to 40 items off the UI isolate.
 List<_ParsedUpsertPayload> _parseAndClassifyFeed({
   required String xmlBody,
+  required String sourceUrl,
   required List<_ExamLinkSpec> linkSpecs,
   RssParserService? parser,
   RuleClassifier? classifier,
 }) {
   final effectiveParser = parser ?? RssParserService();
   final effectiveClassifier = classifier ?? RuleClassifier();
-  final parsed = effectiveParser.parse(xmlBody, maxItems: 40);
+  final parsed = effectiveParser.parse(
+    xmlBody,
+    maxItems: 40,
+    sourceUrl: sourceUrl,
+  );
 
   final decodedLinks = linkSpecs.map((spec) {
     List<String> defaultTags;

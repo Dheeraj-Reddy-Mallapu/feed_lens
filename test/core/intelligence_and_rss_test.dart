@@ -95,6 +95,33 @@ void main() {
       );
     });
 
+    test('treats timezone-less RBI/.in feed timestamps as IST (+05:30)', () {
+      const rbiRss = '''
+      <rss version="2.0">
+        <channel>
+          <title>RBI Press Releases</title>
+          <link>https://www.rbi.org.in/</link>
+          <item>
+            <title>State Government Securities - Full Auction Result</title>
+            <link>https://www.rbi.org.in/scripts/BS_PressReleaseDisplay.aspx?prid=64151</link>
+            <pubDate>Tue, 08 Dec 2026 16:30:00</pubDate>
+          </item>
+        </channel>
+      </rss>
+      ''';
+
+      final parsed = parser.parse(
+        rbiRss,
+        sourceUrl: 'https://rbi.org.in/pressreleases_rss.xml',
+      );
+      expect(parsed.items, hasLength(1));
+      // 16:30:00 IST == 11:00:00 UTC (never 16:30 UTC / 22:00 IST).
+      expect(
+        parsed.items.single.publishedAt.toUtc(),
+        DateTime.utc(2026, 12, 8, 11, 0, 0),
+      );
+    });
+
     test('parses Atom feeds cleanly', () {
       const atom = '''
       <feed xmlns="http://www.w3.org/2005/Atom">
