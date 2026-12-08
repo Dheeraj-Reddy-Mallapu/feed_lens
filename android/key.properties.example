@@ -1,0 +1,7 @@
+# Copy this file to android/key.properties (ignored by git) before building a Play Store upload AAB.
+# Generate a keystore with:
+# keytool -genkey -v -keystore ~/feedlens-upload.jks -keyalg RSA -keysize 2048 -validity 10000 -alias feedlens
+storePassword=CHANGE_ME
+keyPassword=CHANGE_ME
+keyAlias=feedlens
+storeFile=/home/drm/feedlens-upload.jks

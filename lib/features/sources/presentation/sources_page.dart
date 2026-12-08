@@ -11,6 +11,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class SourcesPage extends StatefulWidget {
   const SourcesPage({super.key});
@@ -212,7 +213,7 @@ class _SourcesPageState extends State<SourcesPage> {
                     SwitchListTile(
                       title: const Text('Background Updates (~3 hrs)'),
                       subtitle: const Text(
-                        'Checks feeds periodically and notifies you when new stories arrive.',
+                        'Fetches feeds periodically and notifies between 6 AM – 10 PM.',
                       ),
                       value: appState.backgroundSyncEnabled,
                       onChanged: (_) =>
@@ -412,9 +413,84 @@ class _SourcesPageState extends State<SourcesPage> {
                       assignableExams: assignableExams,
                     ),
                 ],
+              const SizedBox(height: 20),
+              const _SectionHeader(title: 'About & Privacy'),
+              Card(
+                child: Column(
+                  children: [
+                    ListTile(
+                      leading: const Icon(Icons.privacy_tip_outlined),
+                      title: const Text('Privacy Policy'),
+                      subtitle: const Text(
+                        '100% local storage · Zero tracking or accounts',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => _showPrivacyDialog(context),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.verified_user_outlined),
+                      title: const Text('News & Source Attribution'),
+                      subtitle: const Text(
+                        'Independent RSS client · Not affiliated with any government or publisher',
+                      ),
+                      onTap: () => _showPrivacyDialog(context),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
+                      leading: const Icon(Icons.code_rounded),
+                      title: const Text('Open Source on GitHub'),
+                      subtitle: const Text('Dheeraj-Reddy-Mallapu/feed_lens'),
+                      trailing: const Icon(Icons.open_in_new, size: 18),
+                      onTap: () {
+                        launchUrl(
+                          Uri.parse(
+                            'https://github.com/Dheeraj-Reddy-Mallapu/feed_lens',
+                          ),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      },
+                    ),
+                  ],
+                ),
+              ),
             ],
           );
         },
+      ),
+    );
+  }
+
+  Future<void> _showPrivacyDialog(BuildContext context) async {
+    await showDialog<void>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        title: const Text('Privacy & Source Attribution'),
+        content: const SingleChildScrollView(
+          child: Text(
+            'FeedLens is an independent, local-first RSS feed reader.\n\n'
+            '• Zero Data Collection: All articles, bookmarks, search history, and settings stay strictly on your device. No accounts, analytics, ads, or backend servers are used.\n\n'
+            '• Direct Publisher Connections: Feed refreshes and Reader Mode load public content directly from each RSS publisher or official portal.\n\n'
+            '• Not Affiliated with Any Government Body: FeedLens is not an official app of UPSC, RBI, SSC, or any news publisher. All headlines and articles belong to their respective owners.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              launchUrl(
+                Uri.parse(
+                  'https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/blob/main/PRIVACY_POLICY.md',
+                ),
+                mode: LaunchMode.externalApplication,
+              );
+            },
+            child: const Text('View Full Policy'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogCtx).pop(),
+            child: const Text('Close'),
+          ),
+        ],
       ),
     );
   }

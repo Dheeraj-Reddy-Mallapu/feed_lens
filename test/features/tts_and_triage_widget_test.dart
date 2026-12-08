@@ -2,6 +2,7 @@ import 'package:feed_lens/app/router/overlay_back_button_dispatcher.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/ask_ai_service.dart';
+import 'package:feed_lens/core/services/background_sync_service.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
 import 'package:feed_lens/features/feed/presentation/widgets/triage_deck_view.dart';
 import 'package:feed_lens/features/search/bloc/search_cubit.dart';
@@ -406,5 +407,69 @@ void main() {
     expect(searchCubit.state.history, isEmpty);
 
     await searchCubit.close();
+  });
+
+  test('BackgroundSyncService restricts notifications to 6 AM - 10 PM and omits source prefixes',
+      () {
+    expect(
+      BackgroundSyncService.isWithinNotificationWindow(DateTime(2026, 12, 8, 5, 59)),
+      isFalse,
+    );
+    expect(
+      BackgroundSyncService.isWithinNotificationWindow(DateTime(2026, 12, 8, 6, 0)),
+      isTrue,
+    );
+    expect(
+      BackgroundSyncService.isWithinNotificationWindow(DateTime(2026, 12, 8, 21, 59)),
+      isTrue,
+    );
+    expect(
+      BackgroundSyncService.isWithinNotificationWindow(DateTime(2026, 12, 8, 22, 0)),
+      isFalse,
+    );
+    expect(
+      BackgroundSyncService.isWithinNotificationWindow(DateTime(2026, 12, 8, 1, 30)),
+      isFalse,
+    );
+
+    final single = BackgroundSyncService.formatNotificationContent(
+      articles: [sampleArticle],
+      examLabel: 'Bank',
+    );
+    expect(single.title, sampleArticle.title);
+    expect(single.title, isNot(contains(sampleArticle.sourceTitle)));
+    expect(single.body, sampleArticle.rssSummary);
+
+    final secondArticle = ExamFeedArticle(
+      id: 'art_2',
+      canonicalUrl: 'https://example.com/2',
+      title: 'ISRO Launches Navigation Satellite',
+      rssSummary: 'Summary two.',
+      publishedAt: DateTime(2026, 12, 3),
+      readTimeMins: 2,
+      isRead: false,
+      isBookmarked: false,
+      readingProgress: 0,
+      fullContentStatus: FullContentStatus.summaryOnly,
+      examId: 'bank_exams',
+      relevanceScore: 80,
+      syllabusTags: const ['Sci-Tech'],
+      isNoiseDemoted: false,
+      sourceTitle: 'The Hindu National',
+      sourcePublisher: 'The Hindu',
+      isOfficialGov: false,
+      otherExamShortNames: const [],
+    );
+
+    final multi = BackgroundSyncService.formatNotificationContent(
+      articles: [sampleArticle, secondArticle],
+      examLabel: 'Bank',
+    );
+    expect(multi.body, sampleArticle.title);
+    expect(multi.body, isNot(contains('RBI Releases')));
+    expect(multi.inboxLines, [
+      '• Monetary Policy Committee Holds Repo Rate',
+      '• ISRO Launches Navigation Satellite',
+    ]);
   });
 }

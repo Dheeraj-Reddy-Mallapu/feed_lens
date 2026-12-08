@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:feed_lens/core/db/app_database.dart';
+import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/core/network/dio_client.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
@@ -105,6 +106,34 @@ class BackgroundSyncService {
     }
   }
 
+  @visibleForTesting
+  static bool isWithinNotificationWindow(DateTime localTime) =>
+      localTime.hour >= 6 && localTime.hour < 22;
+
+  @visibleForTesting
+  static ({String title, String body, List<String> inboxLines})
+      formatNotificationContent({
+    required List<ExamFeedArticle> articles,
+    required String examLabel,
+  }) {
+    final top = articles.first;
+    if (articles.length == 1) {
+      final topTags = top.syllabusTags.take(2).join(' · ');
+      return (
+        title: top.title,
+        body: top.rssSummary.isNotEmpty
+            ? top.rssSummary
+            : (topTags.isNotEmpty ? topTags : examLabel),
+        inboxLines: const [],
+      );
+    }
+    return (
+      title: '${articles.length} new updates · $examLabel',
+      body: top.title,
+      inboxLines: articles.take(5).map((a) => '• ${a.title}').toList(),
+    );
+  }
+
   static Future<void> runBackgroundSyncJob() async {
     final prefs = await SharedPreferences.getInstance();
     final settings = SettingsService(prefs);
@@ -119,15 +148,19 @@ class BackgroundSyncService {
       final selectedExamIds = selectedExams.map((e) => e.id).toList();
       if (selectedExamIds.isEmpty) return;
 
+      final now = DateTime.now();
       final sinceEpoch = settings.lastNotifiedEpoch ??
-          (DateTime.now()
-                  .subtract(const Duration(hours: 3))
-                  .millisecondsSinceEpoch ~/
+          (now.subtract(const Duration(hours: 8)).millisecondsSinceEpoch ~/
               1000);
 
       final repo = FeedRepository(db: db, dio: DioClient.create());
-      // Fetch RSS feed items only; full article extraction happens on demand
+      // Always sync RSS items even during quiet hours (10 PM - 6 AM) so
+      // overnight stories are ready for the 6 AM morning brief.
       await repo.syncFeeds(examIds: selectedExamIds);
+
+      if (!isWithinNotificationWindow(now)) {
+        return;
+      }
 
       final freshArticles = await db.getUnreadHighYieldSince(
         sinceEpoch: sinceEpoch,
@@ -138,36 +171,22 @@ class BackgroundSyncService {
       if (freshArticles.isNotEmpty) {
         await _initNotifications();
         final examLabel = selectedExams.map((e) => e.shortName).join(' · ');
-        final top = freshArticles.first;
-        final topTags = top.syllabusTags.take(2).join(' · ');
+        final content = formatNotificationContent(
+          articles: freshArticles,
+          examLabel: examLabel,
+        );
 
-        late final String title;
-        late final String body;
-        late final StyleInformation style;
-
+        final StyleInformation style;
         if (freshArticles.length == 1) {
-          title = '${top.sourceTitle}${topTags.isNotEmpty ? ' · $topTags' : ''}';
-          body = top.title;
-          final bigBody = top.rssSummary.isNotEmpty
-              ? '${top.title}\n\n${top.rssSummary}'
-              : top.title;
           style = BigTextStyleInformation(
-            bigBody,
-            contentTitle: title,
+            content.body,
+            contentTitle: content.title,
             summaryText: examLabel,
           );
         } else {
-          title = '${freshArticles.length} new updates · $examLabel';
-          body = '${top.sourceTitle}: ${top.title}';
-          final lines = freshArticles.take(5).map((a) {
-            final publisher = a.sourcePublisher.isNotEmpty
-                ? a.sourcePublisher
-                : a.sourceTitle;
-            return '• [$publisher] ${a.title}';
-          }).toList();
           style = InboxStyleInformation(
-            lines,
-            contentTitle: '${freshArticles.length} New Updates',
+            content.inboxLines,
+            contentTitle: '${freshArticles.length} new updates',
             summaryText: '$examLabel · Tap to read',
           );
         }
@@ -186,14 +205,14 @@ class BackgroundSyncService {
 
         await _notifications.show(
           id: 1001,
-          title: title,
-          body: body,
+          title: content.title,
+          body: content.body,
           notificationDetails: NotificationDetails(android: androidDetails),
         );
       }
 
       await settings.setLastNotifiedEpoch(
-        DateTime.now().millisecondsSinceEpoch ~/ 1000,
+        now.millisecondsSinceEpoch ~/ 1000,
       );
     } finally {
       await db.close();
