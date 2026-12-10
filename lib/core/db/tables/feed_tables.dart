@@ -66,6 +66,7 @@ class Articles extends Table {
   RealColumn get readingProgress => real().withDefault(const Constant(0.0))();
   IntColumn get ttsSegmentIndex => integer().withDefault(const Constant(0))();
   IntColumn get ttsTotalSegments => integer().withDefault(const Constant(0))();
+  TextColumn get userTagsJson => text().withDefault(const Constant('[]'))();
 
   @override
   Set<Column> get primaryKey => {id};

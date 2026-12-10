@@ -5,6 +5,7 @@ import 'package:feed_lens/core/network/html_table_sanitizer.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/ask_ai_service.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
+import 'package:feed_lens/features/bookmarks/presentation/tag_picker_sheet.dart';
 import 'package:feed_lens/features/reader/bloc/reader_bloc.dart';
 import 'package:feed_lens/features/tts/bloc/tts_cubit.dart';
 import 'package:material_ui/material_ui.dart';
@@ -153,6 +154,21 @@ class _ArticleReaderViewState extends State<_ArticleReaderView> {
                           .add(const ReaderBookmarkToggled());
                     },
                   ),
+                  if (article.isBookmarked)
+                    IconButton(
+                      tooltip: 'Tags',
+                      icon: Icon(
+                        article.userTags.isEmpty
+                            ? Icons.label_outline_rounded
+                            : Icons.label_rounded,
+                        color: article.userTags.isNotEmpty ? accent : null,
+                      ),
+                      onPressed: () => showArticleTagPickerSheet(
+                        context,
+                        article: article,
+                        accentColor: accent,
+                      ),
+                    ),
                   IconButton(
                     tooltip: 'Typography & Theme',
                     icon: const Icon(Icons.text_fields_rounded),

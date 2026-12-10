@@ -57,7 +57,7 @@ class BackgroundSyncService {
 
   static Future<void> _initNotifications() async {
     if (kIsWeb) return;
-    const androidInit = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidInit = AndroidInitializationSettings('@drawable/ic_notification');
     const darwinInit = DarwinInitializationSettings();
     const initSettings = InitializationSettings(
       android: androidInit,
@@ -200,6 +200,8 @@ class BackgroundSyncService {
           _notificationChannelName,
           channelDescription:
               'Periodic updates for new exam and civic news articles',
+          icon: '@drawable/ic_notification',
+          color: const Color(0xFF1D266F),
           importance: Importance.defaultImportance,
           priority: Priority.defaultPriority,
           styleInformation: style,

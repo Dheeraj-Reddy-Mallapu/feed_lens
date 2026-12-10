@@ -90,6 +90,7 @@ class SettingsService {
   static const _kPreferredAiApp = 'preferred_ai_app';
   static const _kSearchHistory = 'search_query_history';
   static const _kSavedExamIds = 'saved_exam_focus_ids';
+  static const _kSavedCustomTags = 'saved_custom_tags';
 
   bool get isOnboardingCompleted =>
       _prefs.getBool(_kOnboardingCompleted) ?? false;
@@ -197,6 +198,29 @@ class SettingsService {
     return _prefs.setStringList(_kSavedExamIds, clean);
   }
 
+  List<String> getSavedCustomTags() => List<String>.unmodifiable(
+      _prefs.getStringList(_kSavedCustomTags) ?? const []);
+
+  Future<List<String>> addSavedCustomTag(String tag) async {
+    final cleaned = tag.trim().replaceAll(RegExp(r'\s+'), ' ');
+    if (cleaned.isEmpty) return getSavedCustomTags();
+    final lower = cleaned.toLowerCase();
+    final existing = getSavedCustomTags();
+    if (existing.any((t) => t.toLowerCase() == lower)) return existing;
+    final next = [...existing, cleaned];
+    await _prefs.setStringList(_kSavedCustomTags, next);
+    return next;
+  }
+
+  Future<List<String>> deleteSavedCustomTag(String tag) async {
+    final lower = tag.trim().toLowerCase();
+    final next = getSavedCustomTags()
+        .where((t) => t.toLowerCase() != lower)
+        .toList();
+    await _prefs.setStringList(_kSavedCustomTags, next);
+    return next;
+  }
+
   Map<String, dynamic> exportBackupPreferences() {
     final reader = getReaderPreferences();
     return {
@@ -212,6 +236,7 @@ class SettingsService {
       'preferredAiApp': preferredAiApp,
       'searchHistory': getSearchHistory(),
       'savedExamFocusIds': getSavedExamFocusIds(),
+      'savedCustomTags': getSavedCustomTags(),
       'readerPreferences': {
         'surfaceTheme': reader.surfaceTheme.index,
         'fontStyle': reader.fontStyle.index,
@@ -263,6 +288,19 @@ class SettingsService {
           .toSet();
       if (saved.isNotEmpty) {
         await setSavedExamFocusIds(saved);
+      }
+    }
+    if (data['savedCustomTags'] is List) {
+      final incoming = (data['savedCustomTags'] as List)
+          .map((e) => e.toString().trim())
+          .where((e) => e.isNotEmpty)
+          .toList();
+      if (replaceHistory) {
+        await _prefs.setStringList(_kSavedCustomTags, incoming);
+      } else {
+        for (final t in incoming) {
+          await addSavedCustomTag(t);
+        }
       }
     }
     if (data['searchHistory'] is List) {

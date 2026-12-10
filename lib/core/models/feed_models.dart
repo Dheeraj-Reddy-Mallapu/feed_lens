@@ -77,6 +77,7 @@ class ExamFeedArticle extends Equatable {
     required this.examId,
     required this.relevanceScore,
     required this.syllabusTags,
+    this.userTags = const [],
     required this.isNoiseDemoted,
     required this.sourceTitle,
     required this.sourcePublisher,
@@ -111,6 +112,7 @@ class ExamFeedArticle extends Equatable {
   final String examId;
   final int relevanceScore;
   final List<String> syllabusTags;
+  final List<String> userTags;
   final bool isNoiseDemoted;
 
   // Source metadata
@@ -143,6 +145,7 @@ class ExamFeedArticle extends Equatable {
         examId,
         relevanceScore,
         syllabusTags,
+        userTags,
         isNoiseDemoted,
         sourceTitle,
         sourcePublisher,

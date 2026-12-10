@@ -11,6 +11,7 @@ class ArticleCard extends StatelessWidget {
     required this.onToggleRead,
     required this.onToggleBookmark,
     this.onListen,
+    this.onEditTags,
   });
 
   final ExamFeedArticle article;
@@ -19,6 +20,7 @@ class ArticleCard extends StatelessWidget {
   final VoidCallback onToggleRead;
   final VoidCallback onToggleBookmark;
   final VoidCallback? onListen;
+  final VoidCallback? onEditTags;
 
   @override
   Widget build(BuildContext context) {
@@ -180,6 +182,35 @@ class ArticleCard extends StatelessWidget {
                     runSpacing: 4,
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
+                      for (final customTag in article.userTags)
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 8,
+                            vertical: 3,
+                          ),
+                          decoration: BoxDecoration(
+                            color: accentColor.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(
+                              color: accentColor.withValues(alpha: 0.45),
+                              width: 0.8,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.label, size: 11, color: accentColor),
+                              const SizedBox(width: 4),
+                              Text(
+                                customTag,
+                                style: theme.textTheme.labelSmall?.copyWith(
+                                  color: accentColor,
+                                  fontWeight: FontWeight.w700,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       for (final tag in article.syllabusTags.take(2))
                         Container(
                           padding: const EdgeInsets.symmetric(
@@ -309,6 +340,21 @@ class ArticleCard extends StatelessWidget {
                         ),
                         onPressed: onToggleBookmark,
                       ),
+                      if (onEditTags != null)
+                        IconButton(
+                          visualDensity: VisualDensity.compact,
+                          tooltip: 'Edit custom tags',
+                          icon: Icon(
+                            article.userTags.isEmpty
+                                ? Icons.label_outline_rounded
+                                : Icons.label_rounded,
+                            size: 19,
+                            color: article.userTags.isNotEmpty
+                                ? accentColor
+                                : null,
+                          ),
+                          onPressed: onEditTags,
+                        ),
                     ],
                   ),
                 ],

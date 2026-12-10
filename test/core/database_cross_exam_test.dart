@@ -9,6 +9,7 @@ import 'package:feed_lens/core/network/readability_extractor.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/backup_service.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
+import 'package:feed_lens/features/bookmarks/bloc/bookmarks_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -447,6 +448,61 @@ void main() {
       await db.watchArticlesForExam(examId: 'upsc_cse').first,
       isEmpty,
     );
+  });
+
+  test('BookmarksCubit creates custom tags, assigns to saved articles, and filters by tag',
+      () async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = await SharedPreferences.getInstance();
+    final settings = SettingsService(prefs);
+    final repo = FeedRepository(db: db, dio: DioClient.create());
+
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_tag_1',
+      canonicalUrl: 'https://example.com/tag-1',
+      contentHash: 'th1',
+      title: 'RBI Liquidity Framework',
+      author: null,
+      rssSummary: 'Monetary policy summary.',
+      fullContentHtml: null,
+      fullContentStatus: FullContentStatus.summaryOnly,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 10, 10, 0),
+      readTimeMins: 2,
+      sourceId: 'the_hindu_editorial',
+      guid: 'gt1',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_tag_1',
+          examId: 'upsc_cse',
+          syllabusTagsJson: Value(jsonEncode(['Monetary Policy'])),
+        ),
+      ],
+    );
+    await db.setArticleBookmark(articleId: 'art_tag_1', isBookmarked: true);
+
+    final cubit = BookmarksCubit(repository: repo, settings: settings);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    await cubit.assignUserTags('art_tag_1', ['Budget 2026', 'Mains Quotes']);
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+
+    expect(cubit.state.customTags, ['Budget 2026', 'Mains Quotes']);
+    expect(cubit.state.articles.single.userTags, ['Budget 2026', 'Mains Quotes']);
+
+    cubit.setTagFilter('Budget 2026');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(cubit.state.articles, hasLength(1));
+
+    cubit.setTagFilter('Monetary Policy');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(cubit.state.articles, hasLength(1));
+
+    await cubit.deleteCustomTag('Budget 2026');
+    await Future<void>.delayed(const Duration(milliseconds: 50));
+    expect(cubit.state.customTags, ['Mains Quotes']);
+
+    await cubit.close();
   });
 }
 

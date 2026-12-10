@@ -195,7 +195,10 @@ class _FeedLensAppState extends State<FeedLensApp> with WidgetsBindingObserver {
             ),
           ),
           BlocProvider<BookmarksCubit>(
-            create: (_) => BookmarksCubit(repository: widget.repository),
+            create: (_) => BookmarksCubit(
+              repository: widget.repository,
+              settings: widget.appCubit.settings,
+            ),
           ),
           BlocProvider<SourcesCubit>(
             create: (_) => SourcesCubit(repository: widget.repository),

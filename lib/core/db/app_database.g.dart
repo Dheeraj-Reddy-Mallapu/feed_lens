@@ -1720,6 +1720,18 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     requiredDuringInsert: false,
     defaultValue: const Constant(0),
   );
+  static const VerificationMeta _userTagsJsonMeta = const VerificationMeta(
+    'userTagsJson',
+  );
+  @override
+  late final GeneratedColumn<String> userTagsJson = GeneratedColumn<String>(
+    'user_tags_json',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    defaultValue: const Constant('[]'),
+  );
   @override
   List<GeneratedColumn> get $columns => [
     id,
@@ -1740,6 +1752,7 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
     readingProgress,
     ttsSegmentIndex,
     ttsTotalSegments,
+    userTagsJson,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -1901,6 +1914,15 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         ),
       );
     }
+    if (data.containsKey('user_tags_json')) {
+      context.handle(
+        _userTagsJsonMeta,
+        userTagsJson.isAcceptableOrUnknown(
+          data['user_tags_json']!,
+          _userTagsJsonMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -1982,6 +2004,10 @@ class $ArticlesTable extends Articles with TableInfo<$ArticlesTable, Article> {
         DriftSqlType.int,
         data['${effectivePrefix}tts_total_segments'],
       )!,
+      userTagsJson: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}user_tags_json'],
+      )!,
     );
   }
 
@@ -2012,6 +2038,7 @@ class Article extends DataClass implements Insertable<Article> {
   final double readingProgress;
   final int ttsSegmentIndex;
   final int ttsTotalSegments;
+  final String userTagsJson;
   const Article({
     required this.id,
     required this.canonicalUrl,
@@ -2031,6 +2058,7 @@ class Article extends DataClass implements Insertable<Article> {
     required this.readingProgress,
     required this.ttsSegmentIndex,
     required this.ttsTotalSegments,
+    required this.userTagsJson,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -2063,6 +2091,7 @@ class Article extends DataClass implements Insertable<Article> {
     map['reading_progress'] = Variable<double>(readingProgress);
     map['tts_segment_index'] = Variable<int>(ttsSegmentIndex);
     map['tts_total_segments'] = Variable<int>(ttsTotalSegments);
+    map['user_tags_json'] = Variable<String>(userTagsJson);
     return map;
   }
 
@@ -2096,6 +2125,7 @@ class Article extends DataClass implements Insertable<Article> {
       readingProgress: Value(readingProgress),
       ttsSegmentIndex: Value(ttsSegmentIndex),
       ttsTotalSegments: Value(ttsTotalSegments),
+      userTagsJson: Value(userTagsJson),
     );
   }
 
@@ -2123,6 +2153,7 @@ class Article extends DataClass implements Insertable<Article> {
       readingProgress: serializer.fromJson<double>(json['readingProgress']),
       ttsSegmentIndex: serializer.fromJson<int>(json['ttsSegmentIndex']),
       ttsTotalSegments: serializer.fromJson<int>(json['ttsTotalSegments']),
+      userTagsJson: serializer.fromJson<String>(json['userTagsJson']),
     );
   }
   @override
@@ -2147,6 +2178,7 @@ class Article extends DataClass implements Insertable<Article> {
       'readingProgress': serializer.toJson<double>(readingProgress),
       'ttsSegmentIndex': serializer.toJson<int>(ttsSegmentIndex),
       'ttsTotalSegments': serializer.toJson<int>(ttsTotalSegments),
+      'userTagsJson': serializer.toJson<String>(userTagsJson),
     };
   }
 
@@ -2169,6 +2201,7 @@ class Article extends DataClass implements Insertable<Article> {
     double? readingProgress,
     int? ttsSegmentIndex,
     int? ttsTotalSegments,
+    String? userTagsJson,
   }) => Article(
     id: id ?? this.id,
     canonicalUrl: canonicalUrl ?? this.canonicalUrl,
@@ -2190,6 +2223,7 @@ class Article extends DataClass implements Insertable<Article> {
     readingProgress: readingProgress ?? this.readingProgress,
     ttsSegmentIndex: ttsSegmentIndex ?? this.ttsSegmentIndex,
     ttsTotalSegments: ttsTotalSegments ?? this.ttsTotalSegments,
+    userTagsJson: userTagsJson ?? this.userTagsJson,
   );
   Article copyWithCompanion(ArticlesCompanion data) {
     return Article(
@@ -2235,6 +2269,9 @@ class Article extends DataClass implements Insertable<Article> {
       ttsTotalSegments: data.ttsTotalSegments.present
           ? data.ttsTotalSegments.value
           : this.ttsTotalSegments,
+      userTagsJson: data.userTagsJson.present
+          ? data.userTagsJson.value
+          : this.userTagsJson,
     );
   }
 
@@ -2258,7 +2295,8 @@ class Article extends DataClass implements Insertable<Article> {
           ..write('bookmarkedAt: $bookmarkedAt, ')
           ..write('readingProgress: $readingProgress, ')
           ..write('ttsSegmentIndex: $ttsSegmentIndex, ')
-          ..write('ttsTotalSegments: $ttsTotalSegments')
+          ..write('ttsTotalSegments: $ttsTotalSegments, ')
+          ..write('userTagsJson: $userTagsJson')
           ..write(')'))
         .toString();
   }
@@ -2283,6 +2321,7 @@ class Article extends DataClass implements Insertable<Article> {
     readingProgress,
     ttsSegmentIndex,
     ttsTotalSegments,
+    userTagsJson,
   );
   @override
   bool operator ==(Object other) =>
@@ -2305,7 +2344,8 @@ class Article extends DataClass implements Insertable<Article> {
           other.bookmarkedAt == this.bookmarkedAt &&
           other.readingProgress == this.readingProgress &&
           other.ttsSegmentIndex == this.ttsSegmentIndex &&
-          other.ttsTotalSegments == this.ttsTotalSegments);
+          other.ttsTotalSegments == this.ttsTotalSegments &&
+          other.userTagsJson == this.userTagsJson);
 }
 
 class ArticlesCompanion extends UpdateCompanion<Article> {
@@ -2327,6 +2367,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
   final Value<double> readingProgress;
   final Value<int> ttsSegmentIndex;
   final Value<int> ttsTotalSegments;
+  final Value<String> userTagsJson;
   final Value<int> rowid;
   const ArticlesCompanion({
     this.id = const Value.absent(),
@@ -2347,6 +2388,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.readingProgress = const Value.absent(),
     this.ttsSegmentIndex = const Value.absent(),
     this.ttsTotalSegments = const Value.absent(),
+    this.userTagsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   ArticlesCompanion.insert({
@@ -2368,6 +2410,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     this.readingProgress = const Value.absent(),
     this.ttsSegmentIndex = const Value.absent(),
     this.ttsTotalSegments = const Value.absent(),
+    this.userTagsJson = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : id = Value(id),
        canonicalUrl = Value(canonicalUrl),
@@ -2393,6 +2436,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Expression<double>? readingProgress,
     Expression<int>? ttsSegmentIndex,
     Expression<int>? ttsTotalSegments,
+    Expression<String>? userTagsJson,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
@@ -2414,6 +2458,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       if (readingProgress != null) 'reading_progress': readingProgress,
       if (ttsSegmentIndex != null) 'tts_segment_index': ttsSegmentIndex,
       if (ttsTotalSegments != null) 'tts_total_segments': ttsTotalSegments,
+      if (userTagsJson != null) 'user_tags_json': userTagsJson,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -2437,6 +2482,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     Value<double>? readingProgress,
     Value<int>? ttsSegmentIndex,
     Value<int>? ttsTotalSegments,
+    Value<String>? userTagsJson,
     Value<int>? rowid,
   }) {
     return ArticlesCompanion(
@@ -2458,6 +2504,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
       readingProgress: readingProgress ?? this.readingProgress,
       ttsSegmentIndex: ttsSegmentIndex ?? this.ttsSegmentIndex,
       ttsTotalSegments: ttsTotalSegments ?? this.ttsTotalSegments,
+      userTagsJson: userTagsJson ?? this.userTagsJson,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -2519,6 +2566,9 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
     if (ttsTotalSegments.present) {
       map['tts_total_segments'] = Variable<int>(ttsTotalSegments.value);
     }
+    if (userTagsJson.present) {
+      map['user_tags_json'] = Variable<String>(userTagsJson.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -2546,6 +2596,7 @@ class ArticlesCompanion extends UpdateCompanion<Article> {
           ..write('readingProgress: $readingProgress, ')
           ..write('ttsSegmentIndex: $ttsSegmentIndex, ')
           ..write('ttsTotalSegments: $ttsTotalSegments, ')
+          ..write('userTagsJson: $userTagsJson, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -4719,6 +4770,7 @@ typedef $$ArticlesTableCreateCompanionBuilder = ArticlesCompanion Function({
   Value<double> readingProgress,
   Value<int> ttsSegmentIndex,
   Value<int> ttsTotalSegments,
+  Value<String> userTagsJson,
   Value<int> rowid,
 });
 typedef $$ArticlesTableUpdateCompanionBuilder = ArticlesCompanion Function({
@@ -4740,6 +4792,7 @@ typedef $$ArticlesTableUpdateCompanionBuilder = ArticlesCompanion Function({
   Value<double> readingProgress,
   Value<int> ttsSegmentIndex,
   Value<int> ttsTotalSegments,
+  Value<String> userTagsJson,
   Value<int> rowid,
 });
 
@@ -4887,6 +4940,11 @@ class $$ArticlesTableFilterComposer
 
   ColumnFilters<int> get ttsTotalSegments => $composableBuilder(
     column: $table.ttsTotalSegments,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get userTagsJson => $composableBuilder(
+    column: $table.userTagsJson,
     builder: (column) => ColumnFilters(column),
   );
 
@@ -5039,6 +5097,11 @@ class $$ArticlesTableOrderingComposer
     column: $table.ttsTotalSegments,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get userTagsJson => $composableBuilder(
+    column: $table.userTagsJson,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$ArticlesTableAnnotationComposer
@@ -5125,6 +5188,11 @@ class $$ArticlesTableAnnotationComposer
 
   GeneratedColumn<int> get ttsTotalSegments => $composableBuilder(
     column: $table.ttsTotalSegments,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get userTagsJson => $composableBuilder(
+    column: $table.userTagsJson,
     builder: (column) => column,
   );
 
@@ -5229,6 +5297,7 @@ class $$ArticlesTableTableManager
                 Value<double> readingProgress = const Value.absent(),
                 Value<int> ttsSegmentIndex = const Value.absent(),
                 Value<int> ttsTotalSegments = const Value.absent(),
+                Value<String> userTagsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion(
                 id: id,
@@ -5249,6 +5318,7 @@ class $$ArticlesTableTableManager
                 readingProgress: readingProgress,
                 ttsSegmentIndex: ttsSegmentIndex,
                 ttsTotalSegments: ttsTotalSegments,
+                userTagsJson: userTagsJson,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -5271,6 +5341,7 @@ class $$ArticlesTableTableManager
                 Value<double> readingProgress = const Value.absent(),
                 Value<int> ttsSegmentIndex = const Value.absent(),
                 Value<int> ttsTotalSegments = const Value.absent(),
+                Value<String> userTagsJson = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => ArticlesCompanion.insert(
                 id: id,
@@ -5291,6 +5362,7 @@ class $$ArticlesTableTableManager
                 readingProgress: readingProgress,
                 ttsSegmentIndex: ttsSegmentIndex,
                 ttsTotalSegments: ttsTotalSegments,
+                userTagsJson: userTagsJson,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

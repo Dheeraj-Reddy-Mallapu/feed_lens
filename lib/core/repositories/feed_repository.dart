@@ -203,8 +203,17 @@ class FeedRepository {
   Stream<DailyBriefStats> watchDailyBriefStats(String examId) =>
       _db.watchDailyBriefStats(examId);
 
-  Stream<List<ExamFeedArticle>> watchBookmarks({String? examId}) =>
-      _db.watchBookmarkedArticles(examId: examId);
+  Stream<List<ExamFeedArticle>> watchBookmarks({
+    String? examId,
+    String? tag,
+  }) =>
+      _db.watchBookmarkedArticles(examId: examId, tag: tag);
+
+  Future<void> setArticleUserTags(String articleId, List<String> tags) =>
+      _db.setArticleUserTags(articleId: articleId, tags: tags);
+
+  Future<void> removeUserTagGlobally(String tag) =>
+      _db.removeUserTagFromAllArticles(tag);
 
   Stream<List<SourceWithExamLinks>> watchSources() =>
       _db.watchAllSourcesWithExamLinks();

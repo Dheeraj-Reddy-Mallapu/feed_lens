@@ -1,0 +1,48 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Outer lens ring with top-right opening for RSS arcs -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M10.4,4.2 A7.8,7.8 0 1,0 19.6,13.4"
+        android:strokeWidth="1.9"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- RSS broadcast arcs (top-right) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12.2,8.1 A3.4,3.4 0 0,1 15.6,11.5"
+        android:strokeWidth="1.65"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12.2,5.3 A6.2,6.2 0 0,1 18.4,11.5"
+        android:strokeWidth="1.65"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12.2,2.6 A8.9,8.9 0 0,1 21.1,11.5"
+        android:strokeWidth="1.65"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+
+    <!-- Center focal dot -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M11.8,11.5 m-1.45,0 a1.45,1.45 0 1,0 2.9,0 a1.45,1.45 0 1,0 -2.9,0" />
+
+    <!-- Open book left page -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M7.1,13.6 Q9.4,14.1 11.3,15.3 L11.3,18.9 Q9.4,17.7 7.1,17.2 Z" />
+
+    <!-- Open book right page -->
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M16.5,13.6 Q14.2,14.1 12.3,15.3 L12.3,18.9 Q14.2,17.7 16.5,17.2 Z" />
+</vector>

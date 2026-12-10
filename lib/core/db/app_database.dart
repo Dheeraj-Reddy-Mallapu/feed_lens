@@ -66,7 +66,7 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _openConnection());
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -104,6 +104,9 @@ class AppDatabase extends _$AppDatabase {
             await customStatement(
               'UPDATE sources SET etag = NULL, last_modified = NULL;',
             );
+          }
+          if (from < 4) {
+            await m.addColumn(articles, articles.userTagsJson);
           }
         },
         beforeOpen: (details) async {
@@ -344,7 +347,7 @@ class AppDatabase extends _$AppDatabase {
     NULL AS full_content_html, a.full_content_status, a.image_url,
     a.published_at, a.read_time_mins, a.is_read, a.read_at,
     a.is_bookmarked, a.bookmarked_at, a.reading_progress,
-    a.tts_segment_index, a.tts_total_segments
+    a.tts_segment_index, a.tts_total_segments, a.user_tags_json
   ''';
 
   Future<String> upsertArticleFromFeed({
@@ -647,11 +650,22 @@ class AppDatabase extends _$AppDatabase {
         );
   }
 
-  Stream<List<ExamFeedArticle>> watchBookmarkedArticles({String? examId}) {
-    final whereExam = examId != null ? 'AND aer.exam_id = ?' : '';
-    final vars = <Variable<Object>>[
-      if (examId != null) Variable.withString(examId),
-    ];
+  Stream<List<ExamFeedArticle>> watchBookmarkedArticles({
+    String? examId,
+    String? tag,
+  }) {
+    final clauses = <String>['a.is_bookmarked = 1'];
+    final vars = <Variable<Object>>[];
+    if (examId != null) {
+      clauses.add('aer.exam_id = ?');
+      vars.add(Variable.withString(examId));
+    }
+    if (tag != null && tag.isNotEmpty) {
+      clauses.add('(a.user_tags_json LIKE ? OR aer.syllabus_tags_json LIKE ?)');
+      final pattern = Variable.withString('%"$tag"%');
+      vars.add(pattern);
+      vars.add(pattern);
+    }
 
     final sql = '''
       SELECT
@@ -668,7 +682,7 @@ class AppDatabase extends _$AppDatabase {
       LEFT JOIN article_exam_relevance aer ON aer.article_id = a.id
       LEFT JOIN article_sources asrc ON asrc.article_id = a.id
       LEFT JOIN sources s ON s.id = asrc.source_id
-      WHERE a.is_bookmarked = 1 $whereExam
+      WHERE ${clauses.join(' AND ')}
       GROUP BY a.id
       ORDER BY a.bookmarked_at DESC, a.published_at DESC
     ''';
@@ -678,6 +692,24 @@ class AppDatabase extends _$AppDatabase {
       variables: vars,
       readsFrom: {articles, articleExamRelevance, articleSources, sources},
     ).watch().map((rows) => rows.map(_mapRowToExamFeedArticle).toList());
+  }
+
+  Future<void> setArticleUserTags({
+    required String articleId,
+    required List<String> tags,
+  }) async {
+    final cleaned = <String>[];
+    final seen = <String>{};
+    for (final raw in tags) {
+      final norm = raw.trim().replaceAll(RegExp(r'\s+'), ' ');
+      if (norm.isEmpty) continue;
+      if (seen.add(norm.toLowerCase())) {
+        cleaned.add(norm);
+      }
+    }
+    await (update(articles)..where((a) => a.id.equals(articleId))).write(
+      ArticlesCompanion(userTagsJson: Value(jsonEncode(cleaned))),
+    );
   }
 
   Stream<DailyBriefStats> watchDailyBriefStats(String examId) {
@@ -1080,6 +1112,16 @@ class AppDatabase extends _$AppDatabase {
       tags = const [];
     }
 
+    final userTagsRaw = row.readNullable<String>('user_tags_json') ?? '[]';
+    List<String> userTags;
+    try {
+      userTags = (jsonDecode(userTagsRaw) as List<dynamic>)
+          .map((e) => e.toString())
+          .toList();
+    } catch (_) {
+      userTags = const [];
+    }
+
     final otherExamsRaw = row.readNullable<String>('other_exam_short_names');
     final otherExams = (otherExamsRaw == null || otherExamsRaw.isEmpty)
         ? const <String>[]
@@ -1112,6 +1154,7 @@ class AppDatabase extends _$AppDatabase {
       examId: row.read<String>('ctx_exam_id'),
       relevanceScore: row.read<int>('relevance_score'),
       syllabusTags: tags,
+      userTags: userTags,
       isNoiseDemoted: row.read<bool>('is_noise_demoted'),
       sourceTitle: row.read<String>('source_title'),
       sourcePublisher: row.read<String>('source_publisher'),
@@ -1198,6 +1241,7 @@ class AppDatabase extends _$AppDatabase {
               'readingProgress': a.readingProgress,
               'ttsSegmentIndex': a.ttsSegmentIndex,
               'ttsTotalSegments': a.ttsTotalSegments,
+              'userTagsJson': a.userTagsJson,
             },
           )
           .toList(),
@@ -1378,6 +1422,10 @@ class AppDatabase extends _$AppDatabase {
                 : incomingTotalSeg;
         final rssSummary = raw['rssSummary']?.toString() ?? '';
         final author = raw['author']?.toString();
+        final mergedUserTags = _mergeUserTagsJson(
+          byUrl?.userTagsJson,
+          raw['userTagsJson']?.toString(),
+        );
 
         await into(articles).insertOnConflictUpdate(
           ArticlesCompanion(
@@ -1416,6 +1464,7 @@ class AppDatabase extends _$AppDatabase {
             readingProgress: Value(mergedProgress),
             ttsSegmentIndex: Value(mergedSeg),
             ttsTotalSegments: Value(mergedTotalSeg),
+            userTagsJson: Value(mergedUserTags),
           ),
         );
 
@@ -1480,5 +1529,52 @@ class AppDatabase extends _$AppDatabase {
         articlesRestored: articlesRestored,
       );
     });
+  }
+
+  /// Removes [tag] (case-insensitive) from any article's userTagsJson list.
+  Future<void> removeUserTagFromAllArticles(String tag) async {
+    final target = tag.trim().toLowerCase();
+    if (target.isEmpty) return;
+    final rows = await (select(articles)
+          ..where((a) => a.userTagsJson.like('%$tag%')))
+        .get();
+    await transaction(() async {
+      for (final row in rows) {
+        List<String> existing;
+        try {
+          existing = (jsonDecode(row.userTagsJson) as List<dynamic>)
+              .map((e) => e.toString())
+              .toList();
+        } catch (_) {
+          continue;
+        }
+        final filtered = existing
+            .where((t) => t.trim().toLowerCase() != target)
+            .toList(growable: false);
+        if (filtered.length != existing.length) {
+          await (update(articles)..where((a) => a.id.equals(row.id))).write(
+            ArticlesCompanion(userTagsJson: Value(jsonEncode(filtered))),
+          );
+        }
+      }
+    });
+  }
+
+  String _mergeUserTagsJson(String? existingJson, String? incomingJson) {
+    final merged = <String>[];
+    final seen = <String>{};
+    for (final raw in [existingJson, incomingJson]) {
+      if (raw == null || raw.isEmpty) continue;
+      try {
+        for (final item in jsonDecode(raw) as List<dynamic>) {
+          final cleaned = item.toString().trim();
+          if (cleaned.isEmpty) continue;
+          if (seen.add(cleaned.toLowerCase())) {
+            merged.add(cleaned);
+          }
+        }
+      } catch (_) {}
+    }
+    return jsonEncode(merged);
   }
 }
