@@ -293,6 +293,18 @@ void main() {
       settings: settingsA,
     );
 
+    // Ensure full extracted HTML is excluded from the backup payload itself.
+    final decodedPayload = BackupService.decodeBackupPayload(backupBytes);
+    final exportedArticles =
+        (decodedPayload['database'] as Map)['articles'] as List<dynamic>;
+    final exportedArticle =
+        Map<String, dynamic>.from(exportedArticles.single as Map);
+    expect(exportedArticle.containsKey('fullContentHtml'), isFalse);
+    expect(
+      exportedArticle['fullContentStatus'],
+      FullContentStatus.summaryOnly.code,
+    );
+
     // Restore into a completely fresh DB + empty preferences.
     driftRuntimeOptions.dontWarnAboutMultipleDatabases = true;
     final dbB = AppDatabase(NativeDatabase.memory());
@@ -300,7 +312,12 @@ void main() {
     SharedPreferences.setMockInitialValues({});
     final prefsB = await SharedPreferences.getInstance();
     final settingsB = SettingsService(prefsB);
-    final repoB = FeedRepository(db: dbB, dio: DioClient.create());
+    final countingExtractor = _CountingReadabilityExtractor();
+    final repoB = FeedRepository(
+      db: dbB,
+      dio: DioClient.create(),
+      extractor: countingExtractor,
+    );
 
     final summary = await BackupService.restoreFromBackupBytes(
       bytes: backupBytes,
@@ -321,10 +338,119 @@ void main() {
     expect(restored!.title, 'Backup Roundtrip Article');
     expect(restored.isBookmarked, isTrue);
     expect(restored.ttsSegmentIndex, 1);
+    expect(restored.fullContentHtml, isNull);
+    expect(restored.fullContentStatus, FullContentStatus.summaryOnly);
 
-    // FTS5 index is rebuilt automatically for restored articles.
-    final hits = await dbB.searchArticles(query: 'extracted');
+    // Restored articles automatically trigger on-demand extraction when opened.
+    await repoB.ensureFullContentLoaded(restored);
+    expect(countingExtractor.calls, 1);
+
+    // FTS5 index is rebuilt automatically from headline/summary after restore.
+    final hits = await dbB.searchArticles(query: 'backup summary');
     expect(hits.map((e) => e.id), ['art_bak']);
+  });
+
+  test(
+      'pruneOldCachedHtml clears old non-bookmarked HTML cache without deleting searchable articles',
+      () async {
+    final now = DateTime.now();
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_old_unbookmarked',
+      canonicalUrl: 'https://example.com/old-1',
+      contentHash: 'oh1',
+      title: 'Old Monetary Policy Brief',
+      author: 'Desk',
+      rssSummary: 'Important inflation review.',
+      fullContentHtml: '<p>Old cached HTML body.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: now.subtract(const Duration(days: 45)),
+      readTimeMins: 3,
+      sourceId: 'the_hindu_editorial',
+      guid: 'og1',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_old_unbookmarked',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+    await db.setArticleRead(articleId: 'art_old_unbookmarked', isRead: true);
+
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_old_bookmarked',
+      canonicalUrl: 'https://example.com/old-2',
+      contentHash: 'oh2',
+      title: 'Saved Fiscal Consolidation Brief',
+      author: 'Desk',
+      rssSummary: 'Saved for mains revision.',
+      fullContentHtml: '<p>Bookmarked HTML body stays offline.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: now.subtract(const Duration(days: 45)),
+      readTimeMins: 4,
+      sourceId: 'the_hindu_editorial',
+      guid: 'og2',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_old_bookmarked',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+    await db.setArticleBookmark(articleId: 'art_old_bookmarked', isBookmarked: true);
+
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_recent',
+      canonicalUrl: 'https://example.com/recent-1',
+      contentHash: 'rh1',
+      title: 'Recent Summit Coverage',
+      author: 'Desk',
+      rssSummary: 'Today summary.',
+      fullContentHtml: '<p>Fresh HTML body stays cached.</p>',
+      fullContentStatus: FullContentStatus.extracted,
+      imageUrl: null,
+      publishedAt: now.subtract(const Duration(days: 2)),
+      readTimeMins: 2,
+      sourceId: 'the_hindu_editorial',
+      guid: 'rg1',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_recent',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+
+    final prunedCount = await db.pruneOldCachedHtml(olderThanDays: 30);
+    expect(prunedCount, 1);
+
+    final oldUnbookmarked = await db
+        .watchArticleById(articleId: 'art_old_unbookmarked', examId: 'upsc_cse')
+        .first;
+    expect(oldUnbookmarked, isNotNull);
+    expect(oldUnbookmarked!.fullContentHtml, isNull);
+    expect(oldUnbookmarked.fullContentStatus, FullContentStatus.summaryOnly);
+    expect(oldUnbookmarked.isRead, isTrue);
+
+    // Article remains searchable forever by title and summary.
+    final searchHits = await db.searchArticles(query: 'inflation review');
+    expect(searchHits.map((e) => e.id), ['art_old_unbookmarked']);
+
+    final oldBookmarked = await db
+        .watchArticleById(articleId: 'art_old_bookmarked', examId: 'upsc_cse')
+        .first;
+    expect(
+      oldBookmarked!.fullContentHtml,
+      '<p>Bookmarked HTML body stays offline.</p>',
+    );
+    expect(oldBookmarked.fullContentStatus, FullContentStatus.extracted);
+
+    final recent = await db
+        .watchArticleById(articleId: 'art_recent', examId: 'upsc_cse')
+        .first;
+    expect(recent!.fullContentHtml, '<p>Fresh HTML body stays cached.</p>');
+    expect(recent.fullContentStatus, FullContentStatus.extracted);
   });
 
   test(

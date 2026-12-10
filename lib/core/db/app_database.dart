@@ -1086,19 +1086,57 @@ class AppDatabase extends _$AppDatabase {
     ).map(_mapRowToExamFeedArticle);
   }
 
-  Future<int> pruneOldReadArticles({int olderThanDays = 30}) async {
+  /// Clears cached full-article HTML for non-bookmarked articles older than
+  /// [olderThanDays] while keeping headlines, summaries, metadata, and search
+  /// index entries intact so historical articles remain searchable.
+  Future<int> pruneOldCachedHtml({int olderThanDays = 30}) async {
     final cutoff = DateTime.now().subtract(Duration(days: olderThanDays));
     final cutoffEpoch = cutoff.millisecondsSinceEpoch ~/ 1000;
-    return customUpdate(
+    final targets = await customSelect(
       '''
-      DELETE FROM articles
-      WHERE is_read = 1
-        AND is_bookmarked = 0
+      SELECT id, title, rss_summary, author
+      FROM articles
+      WHERE is_bookmarked = 0
         AND published_at < ?
+        AND (full_content_html IS NOT NULL OR full_content_status = ?)
       ''',
-      variables: [Variable.withInt(cutoffEpoch)],
-      updates: {articles},
-    );
+      variables: [
+        Variable.withInt(cutoffEpoch),
+        Variable.withInt(FullContentStatus.extracted.code),
+      ],
+    ).get();
+    if (targets.isEmpty) return 0;
+
+    return transaction(() async {
+      final updated = await customUpdate(
+        '''
+        UPDATE articles
+        SET full_content_html = NULL,
+            full_content_status = ?
+        WHERE is_bookmarked = 0
+          AND published_at < ?
+          AND (full_content_html IS NOT NULL OR full_content_status = ?)
+        ''',
+        variables: [
+          Variable.withInt(FullContentStatus.summaryOnly.code),
+          Variable.withInt(cutoffEpoch),
+          Variable.withInt(FullContentStatus.extracted.code),
+        ],
+        updates: {articles},
+      );
+
+      for (final row in targets) {
+        await _syncFtsRow(
+          articleId: row.read<String>('id'),
+          title: row.read<String>('title'),
+          rssSummary: row.read<String>('rss_summary'),
+          fullText: '',
+          author: row.readNullable<String>('author') ?? '',
+        );
+      }
+
+      return updated;
+    });
   }
 
   ExamFeedArticle _mapRowToExamFeedArticle(QueryRow row) {
@@ -1229,8 +1267,12 @@ class AppDatabase extends _$AppDatabase {
               'title': a.title,
               'author': a.author,
               'rssSummary': a.rssSummary,
-              'fullContentHtml': a.fullContentHtml,
-              'fullContentStatus': a.fullContentStatus,
+              // Exclude extracted article HTML from backups so full text is not
+              // exported/redistributed; restored items re-fetch on demand.
+              'fullContentStatus':
+                  a.fullContentStatus == FullContentStatus.paywalled.code
+                      ? FullContentStatus.paywalled.code
+                      : FullContentStatus.summaryOnly.code,
               'imageUrl': a.imageUrl,
               'publishedAtMs': a.publishedAt.millisecondsSinceEpoch,
               'readTimeMins': a.readTimeMins,
@@ -1393,12 +1435,18 @@ class AppDatabase extends _$AppDatabase {
             (byUrl?.fullContentHtml != null &&
                     byUrl!.fullContentHtml!.isNotEmpty)
                 ? byUrl.fullContentHtml
-                : incomingHtml;
+                : (incomingHtml != null && incomingHtml.isNotEmpty
+                    ? incomingHtml
+                    : null);
         final incomingStatus = (raw['fullContentStatus'] as num?)?.toInt() ?? 0;
-        final mergedStatus =
+        var mergedStatus =
             (byUrl != null && byUrl.fullContentStatus == 1)
                 ? 1
                 : incomingStatus;
+        if ((mergedHtml == null || mergedHtml.isEmpty) &&
+            mergedStatus == FullContentStatus.extracted.code) {
+          mergedStatus = FullContentStatus.summaryOnly.code;
+        }
         final mergedIsRead =
             (byUrl?.isRead ?? false) || (raw['isRead'] as bool? ?? false);
         final mergedIsBookmarked = (byUrl?.isBookmarked ?? false) ||

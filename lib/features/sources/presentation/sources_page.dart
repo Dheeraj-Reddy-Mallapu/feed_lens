@@ -308,7 +308,7 @@ class _SourcesPageState extends State<SourcesPage> {
                       ),
                       const SizedBox(height: 4),
                       Text(
-                        'Includes downloaded articles, bookmarks, read status, search history, feeds & settings.',
+                        'Includes headlines, summaries, bookmarks, read status, search history, feeds & settings (full articles re-fetch on demand).',
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),

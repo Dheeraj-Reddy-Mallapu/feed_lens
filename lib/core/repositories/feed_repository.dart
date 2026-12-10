@@ -47,6 +47,7 @@ class FeedRepository {
   final RuleClassifier _classifier;
   final OpmlService _opmlService;
   final bool _useIsolateParser;
+  DateTime? _lastCachePruneAt;
 
   Future<void> seedStarterPackIfNeeded() async {
     final rawJson = await rootBundle
@@ -239,11 +240,30 @@ class FeedRepository {
       }
     }
 
+    await _pruneOldCachedHtmlIfDue();
+
     return SyncSummary(
       sourcesSynced: synced,
       sourcesFailed: failed,
       articlesProcessed: processed,
     );
+  }
+
+  Future<int> pruneOldCachedHtml({int olderThanDays = 30}) =>
+      _db.pruneOldCachedHtml(olderThanDays: olderThanDays);
+
+  Future<void> _pruneOldCachedHtmlIfDue() async {
+    final now = DateTime.now();
+    final last = _lastCachePruneAt;
+    if (last != null && now.difference(last) < const Duration(hours: 12)) {
+      return;
+    }
+    _lastCachePruneAt = now;
+    try {
+      await _db.pruneOldCachedHtml(olderThanDays: 30);
+    } catch (_) {
+      // Non-critical cache maintenance should never fail a feed sync.
+    }
   }
 
   Future<int?> _syncSingleSource(SourceWithExamLinks source) async {
