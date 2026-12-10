@@ -468,36 +468,36 @@ class _SourcesPageState extends State<SourcesPage> {
                       onTap: () => _showPrivacyDialog(context),
                     ),
                     const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.apps_rounded),
-                      title: const Text('More Apps by Dheeru'),
-                      subtitle: const Text(
-                        'Explore other Android apps on Google Play',
-                      ),
-                      trailing: const Icon(Icons.open_in_new, size: 18),
-                      onTap: () {
-                        launchUrl(
-                          Uri.parse(
-                            'https://play.google.com/store/apps/developer?id=Dheeru',
-                          ),
-                          mode: LaunchMode.externalApplication,
-                        );
-                      },
+                    const _ExternalLinkTile(
+                      icon: Icons.bug_report_outlined,
+                      title: 'Report Issue or Suggest Feature',
+                      subtitle: 'Open GitHub Issues in your browser',
+                      url:
+                          'https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues',
                     ),
                     const Divider(height: 1),
-                    ListTile(
-                      leading: const Icon(Icons.code_rounded),
-                      title: const Text('Open Source on GitHub'),
-                      subtitle: const Text('Dheeraj-Reddy-Mallapu/feed_lens'),
-                      trailing: const Icon(Icons.open_in_new, size: 18),
-                      onTap: () {
-                        launchUrl(
-                          Uri.parse(
-                            'https://github.com/Dheeraj-Reddy-Mallapu/feed_lens',
-                          ),
-                          mode: LaunchMode.externalApplication,
-                        );
-                      },
+                    const _ExternalLinkTile(
+                      icon: Icons.star_outline_rounded,
+                      title: 'Rate & Review on Google Play',
+                      subtitle:
+                          'No GitHub account? Share your feedback on Play Store',
+                      url:
+                          'https://play.google.com/store/apps/details?id=com.dheeru.feedlens',
+                    ),
+                    const Divider(height: 1),
+                    const _ExternalLinkTile(
+                      icon: Icons.apps_rounded,
+                      title: 'More Apps by Dheeru',
+                      subtitle: 'Explore other Android apps on Google Play',
+                      url:
+                          'https://play.google.com/store/apps/developer?id=Dheeru',
+                    ),
+                    const Divider(height: 1),
+                    const _ExternalLinkTile(
+                      icon: Icons.code_rounded,
+                      title: 'Open Source on GitHub',
+                      subtitle: 'Dheeraj-Reddy-Mallapu/feed_lens',
+                      url: 'https://github.com/Dheeraj-Reddy-Mallapu/feed_lens',
                     ),
                   ],
                 ),
@@ -1049,6 +1049,36 @@ class _SectionHeader extends StatelessWidget {
               letterSpacing: 0.2,
             ),
       ),
+    );
+  }
+}
+
+class _ExternalLinkTile extends StatelessWidget {
+  const _ExternalLinkTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.url,
+  });
+
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final String url;
+
+  @override
+  Widget build(BuildContext context) {
+    return ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      subtitle: Text(subtitle),
+      trailing: const Icon(Icons.open_in_new, size: 18),
+      onTap: () {
+        launchUrl(
+          Uri.parse(url),
+          mode: LaunchMode.externalApplication,
+        );
+      },
     );
   }
 }
