@@ -469,6 +469,23 @@ class _SourcesPageState extends State<SourcesPage> {
                     ),
                     const Divider(height: 1),
                     ListTile(
+                      leading: const Icon(Icons.apps_rounded),
+                      title: const Text('More Apps by Dheeru'),
+                      subtitle: const Text(
+                        'Explore other Android apps on Google Play',
+                      ),
+                      trailing: const Icon(Icons.open_in_new, size: 18),
+                      onTap: () {
+                        launchUrl(
+                          Uri.parse(
+                            'https://play.google.com/store/apps/developer?id=Dheeru',
+                          ),
+                          mode: LaunchMode.externalApplication,
+                        );
+                      },
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.code_rounded),
                       title: const Text('Open Source on GitHub'),
                       subtitle: const Text('Dheeraj-Reddy-Mallapu/feed_lens'),
