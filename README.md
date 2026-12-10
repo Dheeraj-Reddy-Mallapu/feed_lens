@@ -125,3 +125,5 @@ flutter build apk --release --target-platform android-arm64
 ## Legal & Content Notice
 
 FeedLens is an **RSS feed reader & client**. Articles, headlines, and linked content belong to their respective publishers and official government portals. Feeds are fetched directly from public RSS/Atom URLs onto the user's device, with no central server scraping, hosting, or redistributing publisher content.
+
+**Developer Contact:** [dheerajreddy.tech@gmail.com](mailto:dheerajreddy.tech@gmail.com) · [GitHub Issues](https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues)

@@ -41,5 +41,6 @@ FeedLens is an independent RSS feed reader and is **not affiliated with any gove
 ---
 
 ## 5. Contact & Data Deletion
-You can delete all locally stored data at any time by clearing app storage or uninstalling FeedLens. For questions or open-source feedback, please open an issue at:  
-https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues
+You can delete all locally stored data at any time by clearing app storage or uninstalling FeedLens. For questions, feedback, or publisher inquiries, please contact:
+- **Email:** [dheerajreddy.tech@gmail.com](mailto:dheerajreddy.tech@gmail.com)
+- **GitHub Issues:** https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues
