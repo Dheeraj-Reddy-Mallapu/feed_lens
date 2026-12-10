@@ -14,7 +14,7 @@
       "name": "Banking & RBI",
       "shortName": "Bank",
       "tagline": "IBPS, SBI PO/Clerk, RBI Grade B & NABARD",
-      "accentColorHex": 4278556010,
+      "accentColorHex": 4278221163,
       "sortOrder": 1
     },
     {
@@ -22,7 +22,7 @@
       "name": "SSC Exams",
       "shortName": "SSC",
       "tagline": "CGL, CHSL, CPO & Static-Current GK",
-      "accentColorHex": 4290472706,
+      "accentColorHex": 4290007817,
       "sortOrder": 2
     },
     {

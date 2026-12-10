@@ -1,3 +1,4 @@
+import 'package:feed_lens/app/theme/app_theme.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -26,7 +27,7 @@ class ExamSwitcherBar extends StatelessWidget {
       child: Row(
         children: exams.map((exam) {
           final isActive = exam.id == activeExamId;
-          final accent = Color(exam.accentColorHex);
+          final accent = AppTheme.accentForExam(exam.id);
 
           return Padding(
             padding: const EdgeInsets.only(right: 10),

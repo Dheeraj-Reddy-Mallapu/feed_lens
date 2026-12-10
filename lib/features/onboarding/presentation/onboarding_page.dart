@@ -1,4 +1,5 @@
 import 'package:feed_lens/app/bloc/app_cubit.dart';
+import 'package:feed_lens/app/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -18,11 +19,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
   bool _submitting = false;
 
   static const _starterAgenciesByExam = {
-    'upsc_cse': 'The Hindu Editorial, IE Explained, PIB, Down To Earth, Livemint',
+    'upsc_cse': 'The Hindu Editorial, IE Explained, Down To Earth, Livemint',
     'bank_exams': 'RBI Releases & Circulars, BusinessLine Banking, ET, Hindu Editorial',
-    'ssc_exams': 'PIB Official, The Hindu National, Science & Tech, Sports (Optional)',
-    'state_pcs': 'The Hindu National, IE Explained, PIB, Down To Earth, State Polity',
-    'defence_exams': 'PIB Official, The Hindu International, Sci-Tech, Defence & World',
+    'ssc_exams': 'The Hindu National, IE India, Science & Tech, Sports (Optional)',
+    'state_pcs': 'The Hindu National, IE Explained, Down To Earth, Economy & Agri',
+    'defence_exams': 'The Hindu International, IE World, Sci-Tech, Defence & Geopolitics',
   };
 
   @override
@@ -107,7 +108,11 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               title: 'Exam Focus',
                               subtitle: 'Syllabus tags, yield ranking & exam quizzes',
                               icon: Icons.school_rounded,
-                              accentColor: const Color(0xFF3F51B5),
+                              accentColor: AppTheme.accentForExam(
+                                _selectedExamIds.isNotEmpty
+                                    ? _selectedExamIds.first
+                                    : 'upsc_cse',
+                              ),
                               selected: _mode == _OnboardingMode.exam,
                               onTap: () {
                                 setState(() => _mode = _OnboardingMode.exam);
@@ -120,7 +125,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                               title: 'Casual News',
                               subtitle: 'Clean Indian news, civic affairs & sports',
                               icon: Icons.public_rounded,
-                              accentColor: const Color(0xFF00796B),
+                              accentColor:
+                                  AppTheme.accentForExam('citizen_india'),
                               selected: _mode == _OnboardingMode.casual,
                               onTap: () {
                                 setState(() => _mode = _OnboardingMode.casual);
@@ -153,7 +159,8 @@ class _OnboardingPageState extends State<OnboardingPage> {
                                       tagline: exam.tagline,
                                       agenciesHint:
                                           _starterAgenciesByExam[exam.id] ?? '',
-                                      accentColor: Color(exam.accentColorHex),
+                                      accentColor:
+                                          AppTheme.accentForExam(exam.id),
                                       selected:
                                           _selectedExamIds.contains(exam.id),
                                       onTap: () {
@@ -181,8 +188,12 @@ class _OnboardingPageState extends State<OnboardingPage> {
                     style: FilledButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       backgroundColor: _mode == _OnboardingMode.casual
-                          ? const Color(0xFF00796B)
-                          : const Color(0xFF3F51B5),
+                          ? AppTheme.accentForExam('citizen_india')
+                          : AppTheme.accentForExam(
+                              _selectedExamIds.isNotEmpty
+                                  ? _selectedExamIds.first
+                                  : 'upsc_cse',
+                            ),
                     ),
                     onPressed: !canSubmit
                         ? null
@@ -320,7 +331,7 @@ class _CasualSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = Color(0xFF00796B);
+    final accent = AppTheme.accentForExam('citizen_india');
     return Container(
       key: const ValueKey('casual_summary'),
       padding: const EdgeInsets.all(18),
@@ -334,7 +345,7 @@ class _CasualSummaryCard extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.newspaper_rounded, color: accent),
+              Icon(Icons.newspaper_rounded, color: accent),
               const SizedBox(width: 10),
               Text(
                 'Informed Citizen Pack',
@@ -353,10 +364,22 @@ class _CasualSummaryCard extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 12),
-          const _BulletLine(text: 'The Hindu National, Editorial & Sci-Tech'),
-          const _BulletLine(text: 'Indian Express Explained & PIB Official'),
-          const _BulletLine(text: 'Livemint Economy & Optional Sports feeds'),
-          const _BulletLine(text: 'Voice reader, offline search & AI prompt helper'),
+          _BulletLine(
+            text: 'The Hindu National, Editorial & Sci-Tech',
+            accentColor: accent,
+          ),
+          _BulletLine(
+            text: 'Indian Express Explained & RBI Releases',
+            accentColor: accent,
+          ),
+          _BulletLine(
+            text: 'Livemint Economy & Optional Sports feeds',
+            accentColor: accent,
+          ),
+          _BulletLine(
+            text: 'Voice reader, offline search & AI prompt helper',
+            accentColor: accent,
+          ),
         ],
       ),
     );
@@ -364,9 +387,10 @@ class _CasualSummaryCard extends StatelessWidget {
 }
 
 class _BulletLine extends StatelessWidget {
-  const _BulletLine({required this.text});
+  const _BulletLine({required this.text, required this.accentColor});
 
   final String text;
+  final Color accentColor;
 
   @override
   Widget build(BuildContext context) {
@@ -374,7 +398,7 @@ class _BulletLine extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
         children: [
-          const Icon(Icons.check_rounded, size: 17, color: Color(0xFF00796B)),
+          Icon(Icons.check_rounded, size: 17, color: accentColor),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
