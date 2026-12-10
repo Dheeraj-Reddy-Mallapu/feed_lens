@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 
 class AppRouter {
   static GoRouter create(AppCubit appCubit) {
+    final exploreRefocusTick = ValueNotifier<int>(0);
     return GoRouter(
       initialLocation: '/feed',
       refreshListenable: _CubitStreamListenable(appCubit.stream),
@@ -36,7 +37,10 @@ class AppRouter {
         ),
         StatefulShellRoute.indexedStack(
           builder: (context, state, navigationShell) {
-            return _MainScaffoldShell(navigationShell: navigationShell);
+            return _MainScaffoldShell(
+              navigationShell: navigationShell,
+              exploreRefocusTick: exploreRefocusTick,
+            );
           },
           branches: [
             StatefulShellBranch(
@@ -51,7 +55,8 @@ class AppRouter {
               routes: [
                 GoRoute(
                   path: '/explore',
-                  builder: (context, state) => const ExplorePage(),
+                  builder: (context, state) =>
+                      ExplorePage(focusTrigger: exploreRefocusTick),
                 ),
               ],
             ),
@@ -128,9 +133,13 @@ class _OverlayPopGuard extends StatelessWidget {
 }
 
 class _MainScaffoldShell extends StatelessWidget {
-  const _MainScaffoldShell({required this.navigationShell});
+  const _MainScaffoldShell({
+    required this.navigationShell,
+    required this.exploreRefocusTick,
+  });
 
   final StatefulNavigationShell navigationShell;
+  final ValueNotifier<int> exploreRefocusTick;
 
   @override
   Widget build(BuildContext context) {
@@ -157,6 +166,9 @@ class _MainScaffoldShell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: navigationShell.currentIndex,
         onDestinationSelected: (index) {
+          if (index == 1 && navigationShell.currentIndex == 1) {
+            exploreRefocusTick.value++;
+          }
           navigationShell.goBranch(
             index,
             initialLocation: index == navigationShell.currentIndex,

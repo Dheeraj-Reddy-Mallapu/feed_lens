@@ -234,6 +234,24 @@ class AppDatabase extends _$AppDatabase {
     await (delete(sources)..where((s) => s.id.equals(sourceId))).go();
   }
 
+  /// Removes orphaned articles left without any backing feed source (e.g.
+  /// after removing deprecated starter feeds) along with their FTS entries.
+  Future<int> pruneOrphanedArticles() async {
+    await customStatement(
+      '''
+      DELETE FROM articles_fts
+      WHERE article_id NOT IN (SELECT DISTINCT article_id FROM article_sources)
+      ''',
+    );
+    return customUpdate(
+      '''
+      DELETE FROM articles
+      WHERE id NOT IN (SELECT DISTINCT article_id FROM article_sources)
+      ''',
+      updates: {articles},
+    );
+  }
+
   Future<void> updateSourceSyncState({
     required String sourceId,
     String? etag,
@@ -486,19 +504,30 @@ class AppDatabase extends _$AppDatabase {
 
   Stream<List<ExamFeedArticle>> watchArticlesForExam({
     required String examId,
+    FeedReadFilter readFilter = FeedReadFilter.all,
     bool unreadOnly = false,
-    bool hideNoise = true,
+    bool hideNoise = false,
     String? syllabusTag,
     String? sourceId,
     bool sortByRelevance = false,
     DateTime? publishedOnDate,
     int limit = 150,
   }) {
-    final whereClauses = <String>['aer.exam_id = ?'];
+    final effectiveReadFilter =
+        unreadOnly ? FeedReadFilter.unread : readFilter;
+    final whereClauses = <String>[
+      'aer.exam_id = ?',
+      's.is_enabled = 1',
+    ];
     final vars = <Variable<Object>>[Variable.withString(examId)];
 
-    if (unreadOnly) {
-      whereClauses.add('a.is_read = 0');
+    switch (effectiveReadFilter) {
+      case FeedReadFilter.all:
+        break;
+      case FeedReadFilter.unread:
+        whereClauses.add('a.is_read = 0');
+      case FeedReadFilter.read:
+        whereClauses.add('a.is_read = 1');
     }
     if (hideNoise) {
       whereClauses.add('aer.is_noise_demoted = 0');
@@ -552,6 +581,7 @@ class AppDatabase extends _$AppDatabase {
       INNER JOIN article_exam_relevance aer ON aer.article_id = a.id
       INNER JOIN article_sources asrc ON asrc.article_id = a.id
       INNER JOIN sources s ON s.id = asrc.source_id
+      INNER JOIN exam_sources es ON es.source_id = s.id AND es.exam_id = aer.exam_id
       WHERE ${whereClauses.join(' AND ')}
       GROUP BY a.id
       ORDER BY $orderBy
@@ -566,6 +596,7 @@ class AppDatabase extends _$AppDatabase {
         articleExamRelevance,
         articleSources,
         sources,
+        examSources,
         exams,
       },
     ).watch().map((rows) => rows.map(_mapRowToExamFeedArticle).toList());
@@ -667,7 +698,10 @@ class AppDatabase extends _$AppDatabase {
         COALESCE(SUM(CASE WHEN a.published_at >= ? AND a.is_read = 0 THEN a.read_time_mins ELSE 0 END), 0) AS mins_left
       FROM articles a
       INNER JOIN article_exam_relevance aer ON aer.article_id = a.id
-      WHERE aer.exam_id = ? AND aer.is_noise_demoted = 0
+      INNER JOIN article_sources asrc ON asrc.article_id = a.id
+      INNER JOIN sources s ON s.id = asrc.source_id
+      INNER JOIN exam_sources es ON es.source_id = s.id AND es.exam_id = aer.exam_id
+      WHERE aer.exam_id = ? AND s.is_enabled = 1
     ''';
 
     return customSelect(
@@ -678,7 +712,13 @@ class AppDatabase extends _$AppDatabase {
         Variable.withInt(startEpoch),
         Variable.withString(examId),
       ],
-      readsFrom: {articles, articleExamRelevance},
+      readsFrom: {
+        articles,
+        articleExamRelevance,
+        articleSources,
+        sources,
+        examSources,
+      },
     ).watchSingle().map((row) {
       return DailyBriefStats(
         totalToday: row.read<int>('total_today'),
@@ -1002,7 +1042,7 @@ class AppDatabase extends _$AppDatabase {
       LEFT JOIN article_exam_relevance aer ON aer.article_id = a.id
       LEFT JOIN article_sources asrc ON asrc.article_id = a.id
       LEFT JOIN sources s ON s.id = asrc.source_id
-      WHERE 1 = 1 $examJoinFilter
+      WHERE (s.id IS NULL OR s.is_enabled = 1) $examJoinFilter
       GROUP BY a.id
       ORDER BY MIN(m.fts_rank), a.published_at DESC
     ''';

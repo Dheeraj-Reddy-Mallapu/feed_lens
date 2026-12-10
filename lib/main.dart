@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:feed_lens/app/bloc/app_cubit.dart';
 import 'package:feed_lens/app/router/app_router.dart';
 import 'package:feed_lens/app/router/overlay_back_button_dispatcher.dart';
@@ -55,17 +57,22 @@ class FeedLensApp extends StatefulWidget {
   State<FeedLensApp> createState() => _FeedLensAppState();
 }
 
-class _FeedLensAppState extends State<FeedLensApp> {
+class _FeedLensAppState extends State<FeedLensApp> with WidgetsBindingObserver {
   late final GoRouter _router;
   late final TtsCubit _ttsCubit;
   late final FeedBloc _feedBloc;
   late final FeedLensBackButtonDispatcher _backButtonDispatcher;
   late final AppLifecycleListener _lifecycleListener;
+  StreamSubscription<AppState>? _appStateSub;
+  bool _wasOnboardingCompleted = false;
+  String? _lastActiveExamId;
   DateTime _lastAutoSyncAt = DateTime.fromMillisecondsSinceEpoch(0);
+  final Map<String, DateTime> _lastExamSyncAt = {};
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _router = AppRouter.create(widget.appCubit);
     _ttsCubit = TtsCubit(
       repository: widget.repository,
@@ -80,10 +87,13 @@ class _FeedLensAppState extends State<FeedLensApp> {
       initialTriageMode: widget.appCubit.initialTriageMode,
       onTriageModeChanged: widget.appCubit.setTriageMode,
     );
-    final activeId = widget.appCubit.state.activeExamId;
-    if (activeId != null) {
-      _feedBloc.add(FeedExamChanged(activeId));
-      if (widget.appCubit.state.onboardingCompleted) {
+    final initialState = widget.appCubit.state;
+    _wasOnboardingCompleted = initialState.onboardingCompleted;
+    _lastActiveExamId = initialState.activeExamId;
+
+    if (initialState.activeExamId != null) {
+      _feedBloc.add(FeedExamChanged(initialState.activeExamId!));
+      if (initialState.onboardingCompleted) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           Future<void>.delayed(const Duration(milliseconds: 1200), () {
             if (mounted && widget.appCubit.state.onboardingCompleted) {
@@ -93,6 +103,28 @@ class _FeedLensAppState extends State<FeedLensApp> {
         });
       }
     }
+
+    _appStateSub = widget.appCubit.stream.listen((appState) {
+      if (!appState.onboardingCompleted || appState.activeExamId == null) {
+        _wasOnboardingCompleted = appState.onboardingCompleted;
+        return;
+      }
+
+      if (!_wasOnboardingCompleted) {
+        _wasOnboardingCompleted = true;
+        _lastActiveExamId = appState.activeExamId;
+        _feedBloc.add(FeedExamChanged(appState.activeExamId!));
+        _triggerAutoSyncIfDue(force: true);
+        return;
+      }
+
+      if (appState.activeExamId != _lastActiveExamId) {
+        _lastActiveExamId = appState.activeExamId;
+        _feedBloc.add(FeedExamChanged(appState.activeExamId!));
+        _triggerExamSyncIfDue(appState.activeExamId!);
+      }
+    });
+
     _lifecycleListener = AppLifecycleListener(
       onResume: () {
         if (widget.appCubit.state.onboardingCompleted) {
@@ -106,6 +138,14 @@ class _FeedLensAppState extends State<FeedLensApp> {
     );
   }
 
+  @override
+  void didChangePlatformBrightness() {
+    super.didChangePlatformBrightness();
+    final brightness =
+        WidgetsBinding.instance.platformDispatcher.platformBrightness;
+    widget.appCubit.syncReaderThemeWithSystemBrightness(brightness);
+  }
+
   void _triggerAutoSyncIfDue({bool force = false}) {
     final now = DateTime.now();
     if (!force && now.difference(_lastAutoSyncAt) < const Duration(minutes: 15)) {
@@ -117,8 +157,22 @@ class _FeedLensAppState extends State<FeedLensApp> {
     );
   }
 
+  void _triggerExamSyncIfDue(String examId) {
+    final now = DateTime.now();
+    final prev = _lastExamSyncAt[examId];
+    if (prev != null && now.difference(prev) < const Duration(minutes: 2)) {
+      return;
+    }
+    _lastExamSyncAt[examId] = now;
+    _feedBloc.add(
+      const FeedRefreshRequested(syncAllSelected: false, silent: true),
+    );
+  }
+
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _appStateSub?.cancel();
     _lifecycleListener.dispose();
     _feedBloc.close();
     _ttsCubit.close();
@@ -151,7 +205,7 @@ class _FeedLensAppState extends State<FeedLensApp> {
         child: BlocBuilder<AppCubit, AppState>(
           buildWhen: (prev, curr) =>
               prev.activeExamId != curr.activeExamId ||
-              prev.isDarkMode != curr.isDarkMode ||
+              prev.themeMode != curr.themeMode ||
               prev.onboardingCompleted != curr.onboardingCompleted,
           builder: (context, appState) {
             final accent = AppTheme.accentForExam(appState.activeExamId);
@@ -160,8 +214,11 @@ class _FeedLensAppState extends State<FeedLensApp> {
               debugShowCheckedModeBanner: false,
               theme: AppTheme.lightTheme(accent),
               darkTheme: AppTheme.darkTheme(accent),
-              themeMode:
-                  appState.isDarkMode ? ThemeMode.dark : ThemeMode.light,
+              themeMode: switch (appState.themeMode) {
+                AppThemeMode.system => ThemeMode.system,
+                AppThemeMode.light => ThemeMode.light,
+                AppThemeMode.dark => ThemeMode.dark,
+              },
               routeInformationProvider: _router.routeInformationProvider,
               routeInformationParser: _router.routeInformationParser,
               routerDelegate: _router.routerDelegate,

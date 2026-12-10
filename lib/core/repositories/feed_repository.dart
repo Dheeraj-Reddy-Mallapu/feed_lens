@@ -78,24 +78,28 @@ class FeedRepository {
     final existingById = {for (final s in existingSources) s.id: s};
     final sourcesList = data['sources'] as List<dynamic>;
 
-    // Upgrade or add newly introduced starter sources without overwriting user choices
+    // Upgrade or remove deprecated starter sources without overwriting user choices
     if (existingSources.isNotEmpty) {
       final brokenBs = existingById['business_standard_economy'];
       if (brokenBs != null &&
           brokenBs.feedUrl.contains('business-standard.com/rss/economy-102.rss')) {
         await _db.deleteSource('business_standard_economy');
       }
+      if (existingById.containsKey('pib_main_releases')) {
+        await _db.deleteSource('pib_main_releases');
+      }
+      if (existingById.containsKey('pib_features')) {
+        await _db.deleteSource('pib_features');
+      }
+      await _db.pruneOrphanedArticles();
 
       for (final rawSource in sourcesList) {
         final map = rawSource as Map<String, dynamic>;
         final sourceId = map['id'] as String;
         final existing = existingById[sourceId];
         final needsUrlMigration = existing != null &&
-            ((sourceId == 'pib_main_releases' &&
-                    existing.feedUrl ==
-                        'https://pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3') ||
-                (sourceId == 'economic_times_economy' &&
-                    existing.feedUrl.contains('1377338068.cms')));
+            sourceId == 'economic_times_economy' &&
+            existing.feedUrl.contains('1377338068.cms');
 
         if (needsUrlMigration || existing == null) {
           await _upsertStarterSource(map);
@@ -169,8 +173,9 @@ class FeedRepository {
 
   Stream<List<ExamFeedArticle>> watchExamFeed({
     required String examId,
+    FeedReadFilter readFilter = FeedReadFilter.all,
     bool unreadOnly = false,
-    bool hideNoise = true,
+    bool hideNoise = false,
     String? syllabusTag,
     String? sourceId,
     bool sortByRelevance = false,
@@ -178,6 +183,7 @@ class FeedRepository {
   }) {
     return _db.watchArticlesForExam(
       examId: examId,
+      readFilter: readFilter,
       unreadOnly: unreadOnly,
       hideNoise: hideNoise,
       syllabusTag: syllabusTag,

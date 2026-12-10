@@ -82,19 +82,23 @@ class BackgroundSyncService {
 
   static Future<void> schedulePeriodicSync() async {
     if (!_isMobileWorkmanagerSupported) return;
-    await Workmanager().registerPeriodicTask(
-      _periodicSyncUniqueName,
-      _periodicSyncTaskName,
-      frequency: const Duration(hours: 3),
-      flexInterval: const Duration(minutes: 30),
-      existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
-      constraints: Constraints(networkType: NetworkType.connected),
-    );
+    try {
+      await Workmanager().registerPeriodicTask(
+        _periodicSyncUniqueName,
+        _periodicSyncTaskName,
+        frequency: const Duration(hours: 3),
+        flexInterval: const Duration(minutes: 30),
+        existingWorkPolicy: ExistingPeriodicWorkPolicy.keep,
+        constraints: Constraints(networkType: NetworkType.connected),
+      );
+    } catch (_) {}
   }
 
   static Future<void> cancelPeriodicSync() async {
     if (!_isMobileWorkmanagerSupported) return;
-    await Workmanager().cancelByUniqueName(_periodicSyncUniqueName);
+    try {
+      await Workmanager().cancelByUniqueName(_periodicSyncUniqueName);
+    } catch (_) {}
   }
 
   static Future<void> setEnabled(bool enabled) async {

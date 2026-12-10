@@ -17,6 +17,15 @@ enum FullContentStatus {
   }
 }
 
+enum FeedReadFilter {
+  all('All'),
+  unread('Unread'),
+  read('Read');
+
+  const FeedReadFilter(this.label);
+  final String label;
+}
+
 class ExamModel extends Equatable {
   const ExamModel({
     required this.id,

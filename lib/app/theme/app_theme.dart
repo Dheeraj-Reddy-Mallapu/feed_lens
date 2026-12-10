@@ -8,7 +8,7 @@ class AppTheme {
       'ssc_exams' => const Color(0xFFB45309), // Warm Amber
       'state_pcs' => const Color(0xFF6D28D9), // Deep Purple
       'defence_exams' => const Color(0xFF2E5A27), // Defence Olive
-      'citizen_india' => const Color(0xFFBE123C), // Civic Crimson
+      'citizen_india' => const Color(0xFF0284C7), // Casual Civic Blue
       _ => const Color(0xFF3F51B5),
     };
   }
@@ -52,22 +52,22 @@ class AppTheme {
     final scheme = ColorScheme.fromSeed(
       seedColor: seedColor,
       brightness: Brightness.dark,
-      surface: const Color(0xFF111318),
+      surface: Colors.black,
     );
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: const Color(0xFF0B0D11),
+      scaffoldBackgroundColor: Colors.black,
       cardTheme: CardThemeData(
         elevation: 0,
-        color: const Color(0xFF161922),
+        color: const Color(0xFF0A0C10),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(16),
-          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.3)),
+          side: BorderSide(color: scheme.outlineVariant.withValues(alpha: 0.28)),
         ),
       ),
       appBarTheme: AppBarTheme(
-        backgroundColor: const Color(0xFF0B0D11),
+        backgroundColor: Colors.black,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         titleTextStyle: TextStyle(
@@ -76,6 +76,16 @@ class AppTheme {
           fontWeight: FontWeight.w700,
           letterSpacing: -0.3,
         ),
+      ),
+      navigationBarTheme: const NavigationBarThemeData(
+        backgroundColor: Colors.black,
+        surfaceTintColor: Colors.transparent,
+      ),
+      bottomSheetTheme: const BottomSheetThemeData(
+        backgroundColor: Color(0xFF0A0C10),
+      ),
+      dialogTheme: const DialogThemeData(
+        backgroundColor: Color(0xFF0A0C10),
       ),
       chipTheme: ChipThemeData(
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),

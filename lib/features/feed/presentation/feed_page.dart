@@ -1,5 +1,6 @@
 import 'package:feed_lens/app/bloc/app_cubit.dart';
 import 'package:feed_lens/app/theme/app_theme.dart';
+import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/features/feed/bloc/feed_bloc.dart';
 import 'package:feed_lens/features/feed/presentation/widgets/article_card.dart';
 import 'package:feed_lens/features/feed/presentation/widgets/exam_switcher_bar.dart';
@@ -28,6 +29,14 @@ class FeedPage extends StatelessWidget {
       builder: (context, appState) {
         final activeExam = appState.activeExam;
         final accent = AppTheme.accentForExam(activeExam?.id);
+        final feedBloc = context.read<FeedBloc>();
+        if (activeExam != null && feedBloc.state.examId == null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (context.mounted && feedBloc.state.examId == null) {
+              feedBloc.add(FeedExamChanged(activeExam.id));
+            }
+          });
+        }
 
         return BlocConsumer<FeedBloc, FeedState>(
           listenWhen: (prev, curr) =>
@@ -184,7 +193,8 @@ class FeedPage extends StatelessWidget {
                                                 onShowAll: () {
                                                   context.read<FeedBloc>().add(
                                                         const FeedFilterChanged(
-                                                          unreadOnly: false,
+                                                          readFilter:
+                                                              FeedReadFilter.all,
                                                           clearSyllabusTag:
                                                               true,
                                                           clearSourceId: true,
@@ -330,10 +340,20 @@ class _FilterBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
+    final yesterday = now.subtract(const Duration(days: 1));
     final selectedDate = feedState.selectedDate;
-    final isTodaySelected =
-        selectedDate != null && _isSameCalendarDay(selectedDate, now);
-    final isCustomDateSelected = selectedDate != null && !isTodaySelected;
+    final hasDate = selectedDate != null;
+    final String dateLabel;
+    if (selectedDate == null) {
+      dateLabel = 'All Dates';
+    } else if (_isSameCalendarDay(selectedDate, now)) {
+      dateLabel = 'Today';
+    } else if (_isSameCalendarDay(selectedDate, yesterday)) {
+      dateLabel = 'Yesterday';
+    } else {
+      dateLabel = DateFormat('d MMM').format(selectedDate);
+    }
+
     final selectedSourceTitle = feedState.availableSources
         .where((s) => s.id == feedState.selectedSourceId)
         .firstOrNull
@@ -345,29 +365,11 @@ class _FilterBar extends StatelessWidget {
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(horizontal: 16),
         children: [
-          FilterChip(
-            label: const Text('Today'),
-            selected: isTodaySelected,
-            selectedColor: accent.withValues(alpha: 0.18),
-            onSelected: (val) {
-              if (val) {
-                context.read<FeedBloc>().add(
-                      FeedFilterChanged(
-                        selectedDate: DateTime(now.year, now.month, now.day),
-                      ),
-                    );
-              } else {
-                context.read<FeedBloc>().add(
-                      const FeedFilterChanged(clearSelectedDate: true),
-                    );
-              }
-            },
-          ),
-          const SizedBox(width: 8),
-          if (isCustomDateSelected)
+          if (hasDate)
             InputChip(
-              avatar: const Icon(Icons.event, size: 16),
-              label: Text(DateFormat('d MMM').format(selectedDate)),
+              avatar:
+                  Icon(Icons.calendar_today_outlined, size: 15, color: accent),
+              label: Text(dateLabel),
               selected: true,
               selectedColor: accent.withValues(alpha: 0.18),
               onPressed: () => _pickDate(context, selectedDate),
@@ -380,16 +382,25 @@ class _FilterBar extends StatelessWidget {
           else
             ActionChip(
               avatar: const Icon(Icons.calendar_today_outlined, size: 15),
-              label: const Text('Date'),
+              label: Text(dateLabel),
               onPressed: () => _pickDate(context, selectedDate),
             ),
           const SizedBox(width: 8),
-          FilterChip(
-            label: const Text('Unread'),
-            selected: feedState.unreadOnly,
-            selectedColor: accent.withValues(alpha: 0.18),
+          _DropdownFilterChip(
+            label: feedState.readFilter.label,
+            isSelected: feedState.readFilter != FeedReadFilter.all,
+            accent: accent,
+            items: [
+              for (final mode in FeedReadFilter.values)
+                _DropdownFilterItem(value: mode.name, label: mode.label),
+            ],
+            selectedValue: feedState.readFilter.name,
             onSelected: (val) {
-              context.read<FeedBloc>().add(FeedFilterChanged(unreadOnly: val));
+              final next = FeedReadFilter.values.firstWhere(
+                (m) => m.name == val,
+                orElse: () => FeedReadFilter.all,
+              );
+              context.read<FeedBloc>().add(FeedFilterChanged(readFilter: next));
             },
           ),
           if (feedState.availableTags.isNotEmpty) ...[
@@ -436,19 +447,6 @@ class _FilterBar extends StatelessWidget {
               },
             ),
           ],
-          const SizedBox(width: 8),
-          Tooltip(
-            message:
-                'Hides intraday stock tips, tabloid/astrology gossip & fantasy sports',
-            child: FilterChip(
-              label: const Text('Clean Feed'),
-              selected: feedState.hideNoise,
-              selectedColor: accent.withValues(alpha: 0.18),
-              onSelected: (val) {
-                context.read<FeedBloc>().add(FeedFilterChanged(hideNoise: val));
-              },
-            ),
-          ),
         ],
       ),
     );
@@ -639,7 +637,7 @@ class _EmptyFeedView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasActiveFilter = feedState.unreadOnly ||
+    final hasActiveFilter = feedState.readFilter != FeedReadFilter.all ||
         feedState.selectedDate != null ||
         feedState.selectedSyllabusTag != null ||
         feedState.selectedSourceId != null;

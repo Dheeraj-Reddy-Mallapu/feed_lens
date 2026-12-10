@@ -395,6 +395,59 @@ void main() {
     expect(hydrated.status, FullContentStatus.extracted);
     expect(hydrated.html, '<p>Full cached body paragraph.</p>');
   });
+
+  test(
+      'watchArticlesForExam excludes disabled sources and unlinked exam sources immediately',
+      () async {
+    await db.upsertArticleFromFeed(
+      candidateId: 'art_src_filter',
+      canonicalUrl: 'https://example.com/src-filter',
+      contentHash: 'srcf1',
+      title: 'Filtered By Source Link',
+      author: null,
+      rssSummary: 'Summary.',
+      fullContentHtml: null,
+      fullContentStatus: FullContentStatus.summaryOnly,
+      imageUrl: null,
+      publishedAt: DateTime(2026, 12, 10, 9, 0),
+      readTimeMins: 2,
+      sourceId: 'the_hindu_editorial',
+      guid: 'g_srcf1',
+      examRelevances: [
+        ArticleExamRelevanceCompanion.insert(
+          articleId: 'art_src_filter',
+          examId: 'upsc_cse',
+        ),
+      ],
+    );
+
+    expect(
+      await db.watchArticlesForExam(examId: 'upsc_cse').first,
+      hasLength(1),
+    );
+
+    await db.setSourceEnabled('the_hindu_editorial', false);
+    expect(
+      await db.watchArticlesForExam(examId: 'upsc_cse').first,
+      isEmpty,
+    );
+
+    await db.setSourceEnabled('the_hindu_editorial', true);
+    expect(
+      await db.watchArticlesForExam(examId: 'upsc_cse').first,
+      hasLength(1),
+    );
+
+    await db.setSourceExamLink(
+      sourceId: 'the_hindu_editorial',
+      examId: 'upsc_cse',
+      linked: false,
+    );
+    expect(
+      await db.watchArticlesForExam(examId: 'upsc_cse').first,
+      isEmpty,
+    );
+  });
 }
 
 class _CountingReadabilityExtractor extends ReadabilityExtractor {

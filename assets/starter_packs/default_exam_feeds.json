@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "exams": [
     {
       "id": "upsc_cse",
@@ -46,7 +46,7 @@
       "name": "Informed Citizen",
       "shortName": "Citizen",
       "tagline": "Civic Rights, Public Policy, Economy, Science & Sports",
-      "accentColorHex": 4290646588,
+      "accentColorHex": 4278355143,
       "sortOrder": 5
     }
   ],
@@ -148,39 +148,6 @@
         { "examId": "upsc_cse", "priority": 90, "tags": ["Editorial", "Mains Perspectives"] },
         { "examId": "state_pcs", "priority": 85, "tags": ["Editorial"] },
         { "examId": "bank_exams", "priority": 65, "tags": ["RC & Vocabulary"] }
-      ]
-    },
-    {
-      "id": "pib_main_releases",
-      "title": "PIB — Official Press Releases",
-      "feedUrl": "https://www.pib.gov.in/RssMain.aspx?ModId=6&Lang=1&Regid=3",
-      "siteUrl": "https://www.pib.gov.in/",
-      "publisher": "Press Information Bureau (GoI)",
-      "category": "Official Government",
-      "isOfficialGov": true,
-      "isDefaultEnabled": true,
-      "exams": [
-        { "examId": "upsc_cse", "priority": 98, "tags": ["Schemes & Policies", "PIB Official"] },
-        { "examId": "state_pcs", "priority": 96, "tags": ["Schemes & Policies", "PIB Official"] },
-        { "examId": "bank_exams", "priority": 85, "tags": ["Govt Schemes", "Finance Ministry"] },
-        { "examId": "ssc_exams", "priority": 95, "tags": ["Schemes", "Awards & Defence"] },
-        { "examId": "defence_exams", "priority": 96, "tags": ["Defence & MoD", "Schemes"] },
-        { "examId": "citizen_india", "priority": 88, "tags": ["Official Policy", "Schemes"] }
-      ]
-    },
-    {
-      "id": "pib_features",
-      "title": "PIB — Features & Backgrounders",
-      "feedUrl": "https://www.pib.gov.in/RssMain.aspx?ModId=18&Lang=1&Regid=3",
-      "siteUrl": "https://www.pib.gov.in/",
-      "publisher": "Press Information Bureau (GoI)",
-      "category": "Official Government",
-      "isOfficialGov": true,
-      "isDefaultEnabled": false,
-      "exams": [
-        { "examId": "upsc_cse", "priority": 90, "tags": ["PIB Backgrounder", "Schemes"] },
-        { "examId": "state_pcs", "priority": 88, "tags": ["Schemes"] },
-        { "examId": "citizen_india", "priority": 82, "tags": ["Public Programs"] }
       ]
     },
     {

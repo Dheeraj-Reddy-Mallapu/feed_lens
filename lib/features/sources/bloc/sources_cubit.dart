@@ -79,19 +79,32 @@ class SourcesCubit extends Cubit<SourcesState> {
     }
   }
 
-  Future<void> toggleSourceEnabled(String sourceId, bool enabled) =>
-      _repository.setSourceEnabled(sourceId, enabled);
+  Future<void> toggleSourceEnabled(String sourceId, bool enabled) async {
+    await _repository.setSourceEnabled(sourceId, enabled);
+    if (enabled) {
+      final examIds = state.sources
+              .where((s) => s.id == sourceId)
+              .firstOrNull
+              ?.examIds ??
+          const <String>[];
+      unawaited(_repository.syncFeeds(examIds: examIds));
+    }
+  }
 
   Future<void> toggleSourceExam({
     required String sourceId,
     required String examId,
     required bool linked,
-  }) =>
-      _repository.setSourceExamLink(
-        sourceId: sourceId,
-        examId: examId,
-        linked: linked,
-      );
+  }) async {
+    await _repository.setSourceExamLink(
+      sourceId: sourceId,
+      examId: examId,
+      linked: linked,
+    );
+    if (linked) {
+      unawaited(_repository.syncFeeds(examIds: [examId]));
+    }
+  }
 
   Future<void> deleteSource(String sourceId) =>
       _repository.deleteSource(sourceId);

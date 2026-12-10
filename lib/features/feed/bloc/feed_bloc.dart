@@ -35,6 +35,7 @@ class FeedRefreshRequested extends FeedEvent {
 
 class FeedFilterChanged extends FeedEvent {
   const FeedFilterChanged({
+    this.readFilter,
     this.unreadOnly,
     this.hideNoise,
     this.sortByRelevance,
@@ -46,6 +47,7 @@ class FeedFilterChanged extends FeedEvent {
     this.clearSelectedDate = false,
   });
 
+  final FeedReadFilter? readFilter;
   final bool? unreadOnly;
   final bool? hideNoise;
   final bool? sortByRelevance;
@@ -58,6 +60,7 @@ class FeedFilterChanged extends FeedEvent {
 
   @override
   List<Object?> get props => [
+        readFilter,
         unreadOnly,
         hideNoise,
         sortByRelevance,
@@ -135,8 +138,8 @@ class FeedState extends Equatable {
       highYieldUnread: 0,
       estimatedMinutesLeft: 0,
     ),
-    this.unreadOnly = false,
-    this.hideNoise = true,
+    this.readFilter = FeedReadFilter.all,
+    this.hideNoise = false,
     this.sortByRelevance = false,
     this.selectedSyllabusTag,
     this.selectedSourceId,
@@ -152,7 +155,7 @@ class FeedState extends Equatable {
   final List<String> availableTags;
   final List<SourceWithExamLinks> availableSources;
   final DailyBriefStats stats;
-  final bool unreadOnly;
+  final FeedReadFilter readFilter;
   final bool hideNoise;
   final bool sortByRelevance;
   final String? selectedSyllabusTag;
@@ -163,6 +166,8 @@ class FeedState extends Equatable {
   final bool isSyncing;
   final String? syncMessage;
 
+  bool get unreadOnly => readFilter == FeedReadFilter.unread;
+
   List<ExamFeedArticle> get unreadArticles =>
       articles.where((a) => !a.isRead).toList();
 
@@ -172,7 +177,7 @@ class FeedState extends Equatable {
     List<String>? availableTags,
     List<SourceWithExamLinks>? availableSources,
     DailyBriefStats? stats,
-    bool? unreadOnly,
+    FeedReadFilter? readFilter,
     bool? hideNoise,
     bool? sortByRelevance,
     String? selectedSyllabusTag,
@@ -193,7 +198,7 @@ class FeedState extends Equatable {
       availableTags: availableTags ?? this.availableTags,
       availableSources: availableSources ?? this.availableSources,
       stats: stats ?? this.stats,
-      unreadOnly: unreadOnly ?? this.unreadOnly,
+      readFilter: readFilter ?? this.readFilter,
       hideNoise: hideNoise ?? this.hideNoise,
       sortByRelevance: sortByRelevance ?? this.sortByRelevance,
       selectedSyllabusTag: clearSyllabusTag
@@ -220,7 +225,7 @@ class FeedState extends Equatable {
         availableTags,
         availableSources,
         stats,
-        unreadOnly,
+        readFilter,
         hideNoise,
         sortByRelevance,
         selectedSyllabusTag,
@@ -263,7 +268,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     _articlesSub = _repository
         .watchExamFeed(
           examId: examId,
-          unreadOnly: state.unreadOnly,
+          readFilter: state.readFilter,
           hideNoise: state.hideNoise,
           syllabusTag: state.selectedSyllabusTag,
           sourceId: state.selectedSourceId,
@@ -291,6 +296,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     FeedExamChanged event,
     Emitter<FeedState> emit,
   ) async {
+    if (state.examId == event.examId && _articlesSub != null) return;
     _knownTags.clear();
     emit(
       state.copyWith(
@@ -329,9 +335,13 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
     FeedFilterChanged event,
     Emitter<FeedState> emit,
   ) async {
+    final nextReadFilter = event.readFilter ??
+        (event.unreadOnly != null
+            ? (event.unreadOnly! ? FeedReadFilter.unread : FeedReadFilter.all)
+            : state.readFilter);
     emit(
       state.copyWith(
-        unreadOnly: event.unreadOnly ?? state.unreadOnly,
+        readFilter: nextReadFilter,
         hideNoise: event.hideNoise ?? state.hideNoise,
         sortByRelevance: event.sortByRelevance ?? state.sortByRelevance,
         selectedSyllabusTag: event.syllabusTag,
@@ -344,7 +354,7 @@ class FeedBloc extends Bloc<FeedEvent, FeedState> {
                 event.selectedDate!.month,
                 event.selectedDate!.day,
               )
-            : null,
+            : state.selectedDate,
         clearSelectedDate: event.clearSelectedDate,
       ),
     );

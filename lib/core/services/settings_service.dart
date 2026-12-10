@@ -1,6 +1,15 @@
 import 'package:equatable/equatable.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+enum AppThemeMode {
+  system('System'),
+  light('Light'),
+  dark('Dark');
+
+  const AppThemeMode(this.label);
+  final String label;
+}
+
 enum ReaderSurfaceTheme {
   light('Light'),
   paper('Paper'),
@@ -72,6 +81,7 @@ class SettingsService {
   static const _kReaderLineHeight = 'reader_line_height';
   static const _kAutoMarkRead = 'auto_mark_read_on_scroll';
   static const _kAppDarkMode = 'app_dark_mode';
+  static const _kAppThemeMode = 'app_theme_mode';
   static const _kTriageMode = 'feed_triage_mode';
   static const _kBackgroundSyncEnabled = 'background_sync_enabled';
   static const _kLastNotifiedEpoch = 'last_notified_epoch';
@@ -92,9 +102,29 @@ class SettingsService {
   Future<void> setActiveExamId(String examId) =>
       _prefs.setString(_kActiveExamId, examId);
 
-  bool get isDarkMode => _prefs.getBool(_kAppDarkMode) ?? false;
+  AppThemeMode get themeMode {
+    final storedIdx = _prefs.getInt(_kAppThemeMode);
+    if (storedIdx != null) {
+      return AppThemeMode
+          .values[storedIdx.clamp(0, AppThemeMode.values.length - 1)];
+    }
+    if (_prefs.containsKey(_kAppDarkMode)) {
+      return (_prefs.getBool(_kAppDarkMode) ?? false)
+          ? AppThemeMode.dark
+          : AppThemeMode.light;
+    }
+    return AppThemeMode.system;
+  }
 
-  Future<void> setDarkMode(bool value) => _prefs.setBool(_kAppDarkMode, value);
+  Future<void> setThemeMode(AppThemeMode mode) async {
+    await _prefs.setInt(_kAppThemeMode, mode.index);
+    await _prefs.setBool(_kAppDarkMode, mode == AppThemeMode.dark);
+  }
+
+  bool get isDarkMode => themeMode == AppThemeMode.dark;
+
+  Future<void> setDarkMode(bool value) =>
+      setThemeMode(value ? AppThemeMode.dark : AppThemeMode.light);
 
   bool get isTriageMode => _prefs.getBool(_kTriageMode) ?? false;
 
@@ -172,6 +202,7 @@ class SettingsService {
     return {
       'onboardingCompleted': isOnboardingCompleted,
       'activeExamId': activeExamId,
+      'appThemeMode': themeMode.index,
       'isDarkMode': isDarkMode,
       'isTriageMode': isTriageMode,
       'isBackgroundSyncEnabled': isBackgroundSyncEnabled,
@@ -201,7 +232,12 @@ class SettingsService {
     if (data['activeExamId'] is String) {
       await setActiveExamId(data['activeExamId'] as String);
     }
-    if (data['isDarkMode'] is bool) {
+    if (data['appThemeMode'] is int) {
+      final idx = data['appThemeMode'] as int;
+      await setThemeMode(
+        AppThemeMode.values[idx.clamp(0, AppThemeMode.values.length - 1)],
+      );
+    } else if (data['isDarkMode'] is bool) {
       await setDarkMode(data['isDarkMode'] as bool);
     }
     if (data['isTriageMode'] is bool) {

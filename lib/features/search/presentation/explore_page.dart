@@ -3,12 +3,15 @@ import 'package:feed_lens/app/theme/app_theme.dart';
 import 'package:feed_lens/features/feed/presentation/widgets/article_card.dart';
 import 'package:feed_lens/features/search/bloc/search_cubit.dart';
 import 'package:feed_lens/features/tts/bloc/tts_cubit.dart';
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 class ExplorePage extends StatefulWidget {
-  const ExplorePage({super.key});
+  const ExplorePage({super.key, this.focusTrigger});
+
+  final ValueListenable<int>? focusTrigger;
 
   @override
   State<ExplorePage> createState() => _ExplorePageState();
@@ -16,19 +19,70 @@ class ExplorePage extends StatefulWidget {
 
 class _ExplorePageState extends State<ExplorePage> {
   final TextEditingController _controller = TextEditingController();
+  final FocusNode _searchFocusNode = FocusNode();
 
-  static const _quickTopics = [
-    'RBI',
-    'Supreme Court',
-    'ISRO',
-    'GDP',
-    'Climate',
-    'Parliament',
-    'UPI',
-    'Cabinet',
-    'Ramsar',
-    'Award',
-  ];
+  static const Map<String, List<String>> _keywordsByExam = {
+    'upsc_cse': [
+      'Supreme Court',
+      'Parliament',
+      'Monetary Policy',
+      'ISRO',
+      'Ramsar',
+      'Bilateral',
+      'Finance Commission',
+      'GDP',
+      'NITI Aayog',
+      'Climate',
+    ],
+    'bank_exams': [
+      'RBI',
+      'Repo Rate',
+      'MPC',
+      'SEBI',
+      'NABARD',
+      'UPI',
+      'NBFC',
+      'Inflation',
+      'GDP',
+      'Forex',
+    ],
+    'ssc_exams': [
+      'Padma',
+      'Appointed',
+      'ISRO',
+      'Military Exercise',
+      'GI Tag',
+      'Olympic',
+      'Chief Justice',
+      'Awards',
+      'Summit',
+      'Scheme',
+    ],
+    'state_pcs': [
+      'High Court',
+      'Governor',
+      'Panchayat',
+      'MSP',
+      'Tiger Reserve',
+      'Irrigation',
+      'Cabinet',
+      'Tribal',
+      'Census',
+      'Scheme',
+    ],
+    'defence_exams': [
+      'DRDO',
+      'ISRO',
+      'Naval Exercise',
+      'Air Force',
+      'Missile',
+      'Submarine',
+      'Quad',
+      'Indo-Pacific',
+      'LAC',
+      'Defence',
+    ],
+  };
 
   @override
   void initState() {
@@ -37,22 +91,43 @@ class _ExplorePageState extends State<ExplorePage> {
     if (existingQuery.isNotEmpty) {
       _controller.text = existingQuery;
     }
+    widget.focusTrigger?.addListener(_focusSearchBar);
+  }
+
+  @override
+  void didUpdateWidget(covariant ExplorePage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.focusTrigger != widget.focusTrigger) {
+      oldWidget.focusTrigger?.removeListener(_focusSearchBar);
+      widget.focusTrigger?.addListener(_focusSearchBar);
+    }
+  }
+
+  void _focusSearchBar() {
+    if (!mounted) return;
+    _searchFocusNode.requestFocus();
   }
 
   @override
   void dispose() {
+    widget.focusTrigger?.removeListener(_focusSearchBar);
+    _searchFocusNode.dispose();
     _controller.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final activeExamId = context.watch<AppCubit>().state.activeExamId;
+    final appState = context.watch<AppCubit>().state;
+    final activeExam = appState.activeExam;
+    final activeExamId = appState.activeExamId;
+    final isCasualMode = appState.isCasualMode;
     final accent = AppTheme.accentForExam(activeExamId);
+    final examKeywords = _keywordsByExam[activeExamId] ?? const <String>[];
 
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Explore & Offline Search'),
+        title: const Text('Explore'),
       ),
       body: BlocBuilder<SearchCubit, SearchState>(
         builder: (context, state) {
@@ -63,7 +138,10 @@ class _ExplorePageState extends State<ExplorePage> {
                 padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
                 child: SearchBar(
                   controller: _controller,
-                  hintText: 'Search articles, schemes, RBI circulars...',
+                  focusNode: _searchFocusNode,
+                  hintText: isCasualMode
+                      ? 'Search news, policies, economy, science...'
+                      : 'Search articles, schemes, RBI circulars...',
                   leading: const Icon(Icons.search),
                   trailing: [
                     if (state.query.isNotEmpty)
@@ -87,31 +165,6 @@ class _ExplorePageState extends State<ExplorePage> {
                   },
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    FilterChip(
-                      label: const Text('Active Exam Only'),
-                      selected: state.activeExamOnly,
-                      selectedColor: accent.withValues(alpha: 0.16),
-                      onSelected: (_) {
-                        context
-                            .read<SearchCubit>()
-                            .toggleExamScope(activeExamId);
-                      },
-                    ),
-                    const SizedBox(width: 10),
-                    Text(
-                      'Instant offline search',
-                      style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                            color: Theme.of(context).colorScheme.onSurfaceVariant,
-                          ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 6),
               if (state.query.isEmpty)
                 Expanded(
                   child: ListView(
@@ -165,32 +218,49 @@ class _ExplorePageState extends State<ExplorePage> {
                         ),
                         const SizedBox(height: 20),
                       ],
-                      Text(
-                        'High-Yield Exam Keywords',
-                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                              fontWeight: FontWeight.w700,
+                      if (!isCasualMode && examKeywords.isNotEmpty) ...[
+                        Text(
+                          '${activeExam?.shortName ?? 'Exam'} Keywords',
+                          style:
+                              Theme.of(context).textTheme.titleSmall?.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                        ),
+                        const SizedBox(height: 10),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: examKeywords.map((topic) {
+                            return ActionChip(
+                              label: Text(topic),
+                              onPressed: () {
+                                _controller.text = topic;
+                                _controller.selection =
+                                    TextSelection.fromPosition(
+                                  TextPosition(offset: topic.length),
+                                );
+                                context
+                                    .read<SearchCubit>()
+                                    .search(topic, examId: activeExamId);
+                              },
+                            );
+                          }).toList(),
+                        ),
+                      ] else if (state.history.isEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: 32),
+                          child: Center(
+                            child: Text(
+                              'Search your downloaded stories by topic, source, or keyword.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: Theme.of(context)
+                                    .colorScheme
+                                    .onSurfaceVariant,
+                              ),
                             ),
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: _quickTopics.map((topic) {
-                          return ActionChip(
-                            label: Text(topic),
-                            onPressed: () {
-                              _controller.text = topic;
-                              _controller.selection =
-                                  TextSelection.fromPosition(
-                                TextPosition(offset: topic.length),
-                              );
-                              context
-                                  .read<SearchCubit>()
-                                  .search(topic, examId: activeExamId);
-                            },
-                          );
-                        }).toList(),
-                      ),
+                          ),
+                        ),
                     ],
                   ),
                 )
@@ -220,10 +290,11 @@ class _ExplorePageState extends State<ExplorePage> {
                             '/article/${article.id}?examId=${activeExamId ?? article.examId}',
                           );
                         },
-                        onToggleRead: () => context.read<SearchCubit>().toggleRead(
-                              article.id,
-                              isRead: !article.isRead,
-                            ),
+                        onToggleRead: () =>
+                            context.read<SearchCubit>().toggleRead(
+                                  article.id,
+                                  isRead: !article.isRead,
+                                ),
                         onToggleBookmark: () =>
                             context.read<SearchCubit>().toggleBookmark(
                                   article.id,

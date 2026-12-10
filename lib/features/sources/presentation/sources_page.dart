@@ -5,6 +5,7 @@ import 'package:feed_lens/core/models/feed_models.dart';
 import 'package:feed_lens/core/repositories/feed_repository.dart';
 import 'package:feed_lens/core/services/ask_ai_service.dart';
 import 'package:feed_lens/core/services/backup_service.dart';
+import 'package:feed_lens/core/services/settings_service.dart';
 import 'package:feed_lens/features/search/bloc/search_cubit.dart';
 import 'package:feed_lens/features/sources/bloc/sources_cubit.dart';
 import 'package:flutter/services.dart';
@@ -35,13 +36,6 @@ class _SourcesPageState extends State<SourcesPage> {
     return Scaffold(
       appBar: AppBar(
         title: const Text('Sources & Preferences'),
-        actions: [
-          IconButton(
-            tooltip: 'Sync all enabled sources',
-            icon: const Icon(Icons.sync),
-            onPressed: () => context.read<SourcesCubit>().syncAllNow(),
-          ),
-        ],
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showAddFeedDialog(context, appState),
@@ -202,13 +196,50 @@ class _SourcesPageState extends State<SourcesPage> {
                 child: Column(
                   children: [
                     SwitchListTile(
-                      title: const Text('Dark Mode'),
-                      subtitle:
-                          const Text('Applies across Feed, Explore & Sources'),
-                      value: appState.isDarkMode,
-                      onChanged: (_) =>
-                          context.read<AppCubit>().toggleDarkMode(),
+                      title: const Text('Use System Theme'),
+                      subtitle: const Text(
+                        'Matches device Light/Dark mode across app and reader',
+                      ),
+                      value: appState.themeMode == AppThemeMode.system,
+                      onChanged: (useSystem) {
+                        final brightness = MediaQuery.platformBrightnessOf(context);
+                        final nextMode = useSystem
+                            ? AppThemeMode.system
+                            : (brightness == Brightness.dark
+                                ? AppThemeMode.dark
+                                : AppThemeMode.light);
+                        context.read<AppCubit>().setThemeMode(
+                              nextMode,
+                              platformBrightness: brightness,
+                            );
+                      },
                     ),
+                    if (appState.themeMode != AppThemeMode.system)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+                        child: SegmentedButton<AppThemeMode>(
+                          segments: const [
+                            ButtonSegment<AppThemeMode>(
+                              value: AppThemeMode.light,
+                              icon: Icon(Icons.light_mode_outlined, size: 18),
+                              label: Text('Light'),
+                            ),
+                            ButtonSegment<AppThemeMode>(
+                              value: AppThemeMode.dark,
+                              icon: Icon(Icons.dark_mode_outlined, size: 18),
+                              label: Text('Dark'),
+                            ),
+                          ],
+                          selected: {appState.themeMode},
+                          onSelectionChanged: (selection) {
+                            context.read<AppCubit>().setThemeMode(
+                                  selection.first,
+                                  platformBrightness:
+                                      MediaQuery.platformBrightnessOf(context),
+                                );
+                          },
+                        ),
+                      ),
                     const Divider(height: 1),
                     SwitchListTile(
                       title: const Text('Background Updates (~3 hrs)'),

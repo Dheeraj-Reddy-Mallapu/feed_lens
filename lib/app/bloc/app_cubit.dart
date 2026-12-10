@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:equatable/equatable.dart';
 import 'package:feed_lens/core/models/feed_models.dart';
@@ -13,7 +14,7 @@ class AppState extends Equatable {
     this.onboardingCompleted = false,
     this.allExams = const [],
     this.activeExamId,
-    this.isDarkMode = false,
+    this.themeMode = AppThemeMode.system,
     this.backgroundSyncEnabled = true,
     this.preferredAiApp = 'chatgpt',
     this.readerPreferences = const ReaderPreferences(),
@@ -23,10 +24,12 @@ class AppState extends Equatable {
   final bool onboardingCompleted;
   final List<ExamModel> allExams;
   final String? activeExamId;
-  final bool isDarkMode;
+  final AppThemeMode themeMode;
   final bool backgroundSyncEnabled;
   final String preferredAiApp;
   final ReaderPreferences readerPreferences;
+
+  bool get isDarkMode => themeMode == AppThemeMode.dark;
 
   List<ExamModel> get selectedExams =>
       allExams.where((e) => e.isSelected).toList();
@@ -47,7 +50,7 @@ class AppState extends Equatable {
     bool? onboardingCompleted,
     List<ExamModel>? allExams,
     String? activeExamId,
-    bool? isDarkMode,
+    AppThemeMode? themeMode,
     bool? backgroundSyncEnabled,
     String? preferredAiApp,
     ReaderPreferences? readerPreferences,
@@ -57,7 +60,7 @@ class AppState extends Equatable {
       onboardingCompleted: onboardingCompleted ?? this.onboardingCompleted,
       allExams: allExams ?? this.allExams,
       activeExamId: activeExamId ?? this.activeExamId,
-      isDarkMode: isDarkMode ?? this.isDarkMode,
+      themeMode: themeMode ?? this.themeMode,
       backgroundSyncEnabled:
           backgroundSyncEnabled ?? this.backgroundSyncEnabled,
       preferredAiApp: preferredAiApp ?? this.preferredAiApp,
@@ -71,7 +74,7 @@ class AppState extends Equatable {
         onboardingCompleted,
         allExams,
         activeExamId,
-        isDarkMode,
+        themeMode,
         backgroundSyncEnabled,
         preferredAiApp,
         readerPreferences,
@@ -123,7 +126,7 @@ class AppCubit extends Cubit<AppState> {
             _settings.isOnboardingCompleted && selected.isNotEmpty,
         allExams: initialExams,
         activeExamId: resolvedActive,
-        isDarkMode: _settings.isDarkMode,
+        themeMode: _settings.themeMode,
         backgroundSyncEnabled: _settings.isBackgroundSyncEnabled,
         preferredAiApp: _settings.preferredAiApp,
         readerPreferences: _settings.getReaderPreferences(),
@@ -165,8 +168,7 @@ class AppCubit extends Cubit<AppState> {
       ),
     );
 
-    // Kick off initial sync and enable periodic background updates
-    unawaited(_repository.syncFeeds(examIds: examIds.toList()));
+    // Sync startup is handled centrally by FeedLensApp + FeedBloc
     unawaited(BackgroundSyncService.setEnabled(state.backgroundSyncEnabled));
   }
 
@@ -220,7 +222,7 @@ class AppCubit extends Cubit<AppState> {
             _settings.isOnboardingCompleted && selected.isNotEmpty,
         allExams: exams,
         activeExamId: resolvedActive,
-        isDarkMode: _settings.isDarkMode,
+        themeMode: _settings.themeMode,
         backgroundSyncEnabled: _settings.isBackgroundSyncEnabled,
         preferredAiApp: _settings.preferredAiApp,
         readerPreferences: _settings.getReaderPreferences(),
@@ -235,10 +237,55 @@ class AppCubit extends Cubit<AppState> {
     emit(state.copyWith(activeExamId: examId));
   }
 
-  Future<void> toggleDarkMode() async {
-    final next = !state.isDarkMode;
-    await _settings.setDarkMode(next);
-    emit(state.copyWith(isDarkMode: next));
+  Future<void> setThemeMode(
+    AppThemeMode mode, {
+    Brightness? platformBrightness,
+  }) async {
+    await _settings.setThemeMode(mode);
+    final effectiveDark = _isEffectivelyDark(mode, platformBrightness);
+    final updatedReader = state.readerPreferences.copyWith(
+      surfaceTheme:
+          effectiveDark ? ReaderSurfaceTheme.dark : ReaderSurfaceTheme.light,
+    );
+    await _settings.saveReaderPreferences(updatedReader);
+    emit(
+      state.copyWith(
+        themeMode: mode,
+        readerPreferences: updatedReader,
+      ),
+    );
+  }
+
+  Future<void> syncReaderThemeWithSystemBrightness(
+    Brightness platformBrightness,
+  ) async {
+    if (state.themeMode != AppThemeMode.system) return;
+    final targetSurface = platformBrightness == Brightness.dark
+        ? ReaderSurfaceTheme.dark
+        : ReaderSurfaceTheme.light;
+    if (state.readerPreferences.surfaceTheme == targetSurface) return;
+    final updatedReader = state.readerPreferences.copyWith(
+      surfaceTheme: targetSurface,
+    );
+    await _settings.saveReaderPreferences(updatedReader);
+    emit(state.copyWith(readerPreferences: updatedReader));
+  }
+
+  Future<void> toggleDarkMode({Brightness? platformBrightness}) {
+    final next = _isEffectivelyDark(state.themeMode, platformBrightness)
+        ? AppThemeMode.light
+        : AppThemeMode.dark;
+    return setThemeMode(next, platformBrightness: platformBrightness);
+  }
+
+  bool _isEffectivelyDark(AppThemeMode mode, Brightness? platformBrightness) {
+    return switch (mode) {
+      AppThemeMode.dark => true,
+      AppThemeMode.light => false,
+      AppThemeMode.system =>
+        (platformBrightness ?? PlatformDispatcher.instance.platformBrightness) ==
+            Brightness.dark,
+    };
   }
 
   Future<void> toggleBackgroundSync() async {

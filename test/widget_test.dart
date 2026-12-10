@@ -18,6 +18,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _MockFeedRepository extends Mock implements FeedRepository {}
 
 void main() {
+  setUpAll(() {
+    registerFallbackValue(FeedReadFilter.all);
+  });
+
   group('FeedBloc', () {
     late _MockFeedRepository repo;
 
@@ -26,6 +30,7 @@ void main() {
       when(
         () => repo.watchExamFeed(
           examId: any(named: 'examId'),
+          readFilter: any(named: 'readFilter'),
           unreadOnly: any(named: 'unreadOnly'),
           hideNoise: any(named: 'hideNoise'),
           syllabusTag: any(named: 'syllabusTag'),
@@ -177,6 +182,143 @@ void main() {
       await tester.runAsync(() async {
         await appCubit.close();
         await db.close();
+      });
+    });
+
+    testWidgets('completing onboarding activates feed subscription immediately',
+        (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final repo = _MockFeedRepository();
+      final exams = [
+        const ExamModel(
+          id: 'upsc_cse',
+          name: 'UPSC CSE',
+          shortName: 'UPSC',
+          tagline: 'Prelims & Mains',
+          accentColorHex: 0xFF3F51B5,
+          isSelected: false,
+          sortOrder: 0,
+        ),
+      ];
+
+      var currentExams = [
+        ExamModel(
+          id: exams.first.id,
+          name: exams.first.name,
+          shortName: exams.first.shortName,
+          tagline: exams.first.tagline,
+          accentColorHex: exams.first.accentColorHex,
+          isSelected: false,
+          sortOrder: 0,
+        ),
+      ];
+
+      final prefs = await SharedPreferences.getInstance();
+      final appCubit = AppCubit(
+        repository: repo,
+        settings: SettingsService(prefs),
+      );
+      when(() => repo.seedStarterPackIfNeeded()).thenAnswer((_) async {});
+      when(() => repo.watchAllExams())
+          .thenAnswer((_) => Stream.value(currentExams));
+      when(() => repo.saveSelectedExams(any())).thenAnswer((_) async {
+        currentExams = [
+          ExamModel(
+            id: exams.first.id,
+            name: exams.first.name,
+            shortName: exams.first.shortName,
+            tagline: exams.first.tagline,
+            accentColorHex: exams.first.accentColorHex,
+            isSelected: true,
+            sortOrder: 0,
+          ),
+        ];
+      });
+      when(
+        () => repo.watchExamFeed(
+          examId: any(named: 'examId'),
+          readFilter: any(named: 'readFilter'),
+          unreadOnly: any(named: 'unreadOnly'),
+          hideNoise: any(named: 'hideNoise'),
+          syllabusTag: any(named: 'syllabusTag'),
+          sourceId: any(named: 'sourceId'),
+          sortByRelevance: any(named: 'sortByRelevance'),
+          publishedOnDate: any(named: 'publishedOnDate'),
+        ),
+      ).thenAnswer(
+        (_) => Stream.value([
+          ExamFeedArticle(
+            id: 'art_onboard_1',
+            canonicalUrl: 'https://example.com/onboard-1',
+            title: 'Post-Onboarding Article Ready',
+            rssSummary: 'Summary ready right after onboarding.',
+            publishedAt: DateTime(2026, 12, 10, 9, 0),
+            readTimeMins: 2,
+            isRead: false,
+            isBookmarked: false,
+            readingProgress: 0,
+            fullContentStatus: FullContentStatus.summaryOnly,
+            examId: 'upsc_cse',
+            relevanceScore: 95,
+            syllabusTags: const ['Polity & Law'],
+            isNoiseDemoted: false,
+            sourceTitle: 'The Hindu',
+            sourcePublisher: 'The Hindu',
+            isOfficialGov: false,
+            otherExamShortNames: const [],
+          ),
+        ]),
+      );
+      when(() => repo.watchDailyBriefStats(any())).thenAnswer(
+        (_) => Stream.value(
+          const DailyBriefStats(
+            totalToday: 1,
+            readToday: 0,
+            highYieldUnread: 1,
+            estimatedMinutesLeft: 2,
+          ),
+        ),
+      );
+      when(() => repo.watchSources()).thenAnswer((_) => Stream.value(const []));
+      when(() => repo.syncFeeds(examIds: any(named: 'examIds'))).thenAnswer(
+        (_) async => const SyncSummary(
+          sourcesSynced: 1,
+          sourcesFailed: 0,
+          articlesProcessed: 1,
+        ),
+      );
+
+      await appCubit.initialize();
+
+      await tester.pumpWidget(
+        FeedLensApp(repository: repo, appCubit: appCubit),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+
+      expect(find.text('Choose how you want to read'), findsOneWidget);
+      await appCubit.completeOnboarding({'upsc_cse'});
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 300));
+
+      expect(find.text('Post-Onboarding Article Ready'), findsOneWidget);
+
+      await appCubit.setThemeMode(AppThemeMode.dark);
+      expect(
+        appCubit.state.readerPreferences.surfaceTheme,
+        ReaderSurfaceTheme.dark,
+      );
+      await appCubit.setThemeMode(AppThemeMode.light);
+      expect(
+        appCubit.state.readerPreferences.surfaceTheme,
+        ReaderSurfaceTheme.light,
+      );
+
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+      await tester.runAsync(() async {
+        await appCubit.close();
       });
     });
   });

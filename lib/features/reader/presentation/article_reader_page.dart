@@ -912,7 +912,7 @@ class _ReaderPalette {
           mutedText: Color(0xFF6E655A),
         ),
       ReaderSurfaceTheme.dark => const _ReaderPalette(
-          background: Color(0xFF0D0F14),
+          background: Color(0xFF000000),
           text: Color(0xFFE6E8EC),
           mutedText: Color(0xFF9BA1AC),
         ),
