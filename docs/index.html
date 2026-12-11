@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FeedLens — Local-First RSS Reader &amp; Exam Lenses</title>
+  <meta
+    name="description"
+    content="FeedLens is an ad-free, local-first Android RSS news aggregator built for everyday reading and competitive exam preparation, with offline TTS audio, full-text search, and OPML backups."
+  />
+  <link rel="icon" type="image/png" href="assets/feedlens_logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="#top">
+        <img src="assets/feedlens_logo.png" alt="FeedLens logo" />
+        <span>FeedLens</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a class="hide-mobile" href="#showcase">Showcase</a>
+        <a class="hide-mobile" href="#features">Features</a>
+        <a class="hide-mobile" href="privacy.html">Privacy Policy</a>
+        <a href="#contact">Contact Us</a>
+        <a
+          class="nav-cta"
+          href="https://play.google.com/store/apps/details?id=com.dheeru.feedlens"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Get on Google Play
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="top">
+    <!-- Hero -->
+    <section class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="eyebrow">
+            <span class="eyebrow-dot"></span>
+            <span>Local-First Android RSS Reader · Zero Ads · Zero Tracking</span>
+          </div>
+          <h1>
+            <span class="gradient-text">Read Clean News.<br />Master Your Exams.</span>
+          </h1>
+          <p class="hero-sub">
+            An independent, distraction-free RSS news aggregator crafted for focused
+            everyday reading and competitive exam prep — featuring Exam Lenses,
+            on-demand Reader Mode, live Focus TTS audio, and offline FTS5 search.
+          </p>
+
+          <div class="cta-row">
+            <a
+              class="btn-play"
+              href="https://play.google.com/store/apps/details?id=com.dheeru.feedlens"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                <path d="M3.61 1.814L13.793 12 3.61 22.186a1.75 1.75 0 0 1-.61-1.335V3.149c0-.517.224-.998.61-1.335zm1.425-.802l10.675 6.082-2.707 2.707L5.035 1.012zm11.98 6.824l3.318 1.89a1.4 1.4 0 0 1 0 2.448l-3.318 1.89-3.031-3.03 3.031-3.198zM5.035 22.988l7.968-8.789 2.707 2.707-10.675 6.082z"/>
+              </svg>
+              <span class="btn-play-label">
+                <span class="btn-play-small">Available on</span>
+                <span class="btn-play-title">Google Play</span>
+              </span>
+            </a>
+
+            <a
+              class="btn-secondary"
+              href="https://github.com/Dheeraj-Reddy-Mallapu/feed_lens"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              Source on GitHub
+            </a>
+
+            <a class="btn-secondary" href="#contact">
+              Contact Us
+            </a>
+          </div>
+
+          <div class="hero-pills">
+            <span class="hero-pill">AMOLED Dark Mode</span>
+            <span class="hero-pill">On-Device TTS Player</span>
+            <span class="hero-pill">SQLite FTS5 Search</span>
+            <span class="hero-pill">OPML &amp; .json.gz Backups</span>
+          </div>
+        </div>
+
+        <div class="hero-stage" aria-label="FeedLens app preview">
+          <div class="stage-glow"></div>
+          <div class="phone-trio">
+            <div class="phone-frame phone-left">
+              <img src="assets/screen-triage.jpg" alt="FeedLens Morning Triage Deck" />
+            </div>
+            <div class="phone-frame phone-center">
+              <img src="assets/screen-feed.jpg" alt="FeedLens Dark Home Feed" />
+            </div>
+            <div class="phone-frame phone-right">
+              <img src="assets/screen-tts.jpg" alt="FeedLens TTS Focus Mode Player" />
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Interactive Showcase -->
+    <section id="showcase">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">App Showcase</div>
+          <h2>Designed for Speed, Focus &amp; Deep Reading</h2>
+          <p>
+            Explore the actual dark-mode experience — switch modes, triage morning headlines,
+            and listen hands-free without leaving your device.
+          </p>
+        </div>
+
+        <div class="showcase-wrap">
+          <div class="showcase-tabs" role="tablist" aria-label="App screens">
+            <button class="tab-btn active" type="button" data-slide="0">Home Feed</button>
+            <button class="tab-btn" type="button" data-slide="1">Morning Triage</button>
+            <button class="tab-btn" type="button" data-slide="2">Casual News</button>
+            <button class="tab-btn" type="button" data-slide="3">Exam Lenses</button>
+            <button class="tab-btn" type="button" data-slide="4">Focus TTS Audio</button>
+          </div>
+
+          <div class="showcase-stage">
+            <div class="phone-frame showcase-phone">
+              <img id="showcase-img" src="assets/screen-feed.jpg" alt="FeedLens Home Feed" />
+            </div>
+            <div class="showcase-copy">
+              <h3 id="showcase-title">Clean Single-Row Feed Filtering</h3>
+              <p id="showcase-desc">
+                Jump straight into today's briefings with calendar date filtering,
+                All / Unread / Read views, Topic tags, and Source filters — all in one sleek bar.
+              </p>
+              <ul class="showcase-points" id="showcase-points">
+                <li><span class="check-dot">✓</span><span>Daily read progress &amp; estimated remaining reading time</span></li>
+                <li><span class="check-dot">✓</span><span>One-tap Listen, Mark Read, and Save actions on every card</span></li>
+                <li><span class="check-dot">✓</span><span>Cross-exam deduplication avoids seeing the same story twice</span></li>
+              </ul>
+            </div>
+          </div>
+
+          <div class="gallery-strip">
+            <div class="thumb-card active" data-slide="0">
+              <img src="assets/screen-feed.jpg" alt="Home Feed screen" />
+              <span>Home Feed</span>
+            </div>
+            <div class="thumb-card" data-slide="1">
+              <img src="assets/screen-triage.jpg" alt="Morning Triage Deck screen" />
+              <span>Triage Deck</span>
+            </div>
+            <div class="thumb-card" data-slide="2">
+              <img src="assets/screen-casual.jpg" alt="Casual News workspace screen" />
+              <span>Casual News</span>
+            </div>
+            <div class="thumb-card" data-slide="3">
+              <img src="assets/screen-exam.jpg" alt="Exam Focus onboarding screen" />
+              <span>Exam Lenses</span>
+            </div>
+            <div class="thumb-card" data-slide="4">
+              <img src="assets/screen-tts.jpg" alt="Focus Mode TTS screen" />
+              <span>Focus TTS</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Feature Grid -->
+    <section id="features">
+      <div class="container">
+        <div class="section-header">
+          <div class="section-kicker">Why FeedLens</div>
+          <h2>Built Local-First, From Database to Audio</h2>
+          <p>
+            No account creation, no central servers tracking what you read, and full control
+            over your feeds and archives.
+          </p>
+        </div>
+
+        <div class="bento-grid">
+          <article class="bento-card">
+            <div class="bento-icon">🧭</div>
+            <h3>Exam Focus &amp; Casual Modes</h3>
+            <p>
+              Switch cleanly between Informed Citizen (Casual News) and tailored Exam Lenses
+              for UPSC CSE, Banking &amp; RBI, SSC, State PCS, and Defence — each with its own accent theme.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon">📖</div>
+            <h3>Reader Mode &amp; WebView Fallback</h3>
+            <p>
+              Extracts clean reading typography and structured HTML tables on demand, respects
+              paywalls, and links directly to the publisher's In-App WebView or free official releases.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon">🎧</div>
+            <h3>Offline Focus Mode TTS</h3>
+            <p>
+              Listen to long editorials with Android's on-device speech voices, live word-level
+              highlighting, playback speed control (0.8x–2.0x), and automatic resume position.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon">🔎</div>
+            <h3>Offline FTS5 Full-Text Search</h3>
+            <p>
+              Search historical headlines, summaries, authors, and topic tags instantaneously
+              from SQLite FTS5 — old articles stay searchable even when not bookmarked.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon">🏷️</div>
+            <h3>Custom Tags &amp; Ask AI Helper</h3>
+            <p>
+              Organize saved articles with your own revision tags, and hand off clean article
+              metadata to ChatGPT, Perplexity, Gemini, or your clipboard with study prompt presets.
+            </p>
+          </article>
+
+          <article class="bento-card">
+            <div class="bento-icon">💾</div>
+            <h3>Full App Backups &amp; OPML</h3>
+            <p>
+              Export or restore sources, bookmarks, tags, reading state, and preferences via a
+              single compressed <code>.json.gz</code> backup or standard OPML subscription file.
+            </p>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <!-- Contact Us & News Transparency -->
+    <section id="contact">
+      <div class="container dual-grid">
+        <div class="panel">
+          <div class="section-kicker">Get In Touch</div>
+          <h2>Contact Us</h2>
+          <p>
+            Have a question about FeedLens, a broken RSS source, a copyright/publisher notice,
+            or general feedback? Reach the developer directly using the details below.
+          </p>
+
+          <div class="contact-list">
+            <div class="contact-item">
+              <span class="contact-label">Developer &amp; App Owner</span>
+              <span class="contact-value">Dheeraj Reddy Mallapu (Dheeru)</span>
+            </div>
+            <div class="contact-item">
+              <span class="contact-label">Support &amp; Publisher Email</span>
+              <a class="contact-value" href="mailto:dheerajreddy.tech@gmail.com">
+                dheerajreddy.tech@gmail.com
+              </a>
+            </div>
+            <div class="contact-item">
+              <span class="contact-label">Bug Reports &amp; Feature Requests</span>
+              <a
+                class="contact-value"
+                href="https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
+                github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues
+              </a>
+            </div>
+          </div>
+
+          <div class="contact-actions">
+            <a class="btn-secondary" href="mailto:dheerajreddy.tech@gmail.com">
+              Send Email
+            </a>
+            <button class="copy-btn" type="button" onclick="copySupportEmail(this)">
+              Copy Email Address
+            </button>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="section-kicker">News Aggregator Notice</div>
+          <h2>Transparency &amp; Source Attribution</h2>
+          <p>
+            <strong>FeedLens</strong> is an independent, open-source RSS feed reader and news
+            aggregator client developed by <strong>Dheeraj Reddy Mallapu (Dheeru)</strong>.
+          </p>
+          <p>
+            All RSS/Atom feeds and articles are fetched directly from public publisher URLs
+            onto the user's device. Every headline and reader view clearly attributes the
+            original publisher and links straight to the publisher's site.
+          </p>
+          <p>
+            FeedLens is <strong>not affiliated with</strong> UPSC, RBI, SSC, any government
+            agency, or any media organization. All content remains the intellectual property
+            of its respective publishers.
+          </p>
+
+          <div class="contact-actions">
+            <a class="btn-secondary" href="privacy.html">Read Privacy Policy</a>
+            <a
+              class="btn-play"
+              href="https://play.google.com/store/apps/details?id=com.dheeru.feedlens"
+              target="_blank"
+              rel="noopener noreferrer"
+            >
+              <span class="btn-play-label">
+                <span class="btn-play-small">Install Now</span>
+                <span class="btn-play-title">Google Play</span>
+              </span>
+            </a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 FeedLens · Dheeraj Reddy Mallapu (Dheeru) · <code>com.dheeru.feedlens</code></div>
+      <div class="footer-links">
+        <a href="#contact">Contact Us</a>
+        <a href="privacy.html">Privacy Policy</a>
+        <a
+          href="https://play.google.com/store/apps/details?id=com.dheeru.feedlens"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Google Play</a>
+        <a
+          href="https://github.com/Dheeraj-Reddy-Mallapu/feed_lens"
+          target="_blank"
+          rel="noopener noreferrer"
+        >GitHub</a>
+      </div>
+    </div>
+  </footer>
+
+  <script>
+    const slides = [
+      {
+        img: 'assets/screen-feed.jpg',
+        title: 'Clean Single-Row Feed Filtering',
+        desc: "Jump straight into today's briefings with calendar date filtering, All / Unread / Read views, Topic tags, and Source filters — all in one sleek bar.",
+        points: [
+          'Daily read progress & estimated remaining reading time',
+          'One-tap Listen, Mark Read, and Save actions on every card',
+          'Cross-exam deduplication avoids seeing the same story twice'
+        ]
+      },
+      {
+        img: 'assets/screen-triage.jpg',
+        title: 'Fast Morning Triage Deck',
+        desc: 'Breeze through unread stories one focused card at a time. Swipe left to mark read, or tap Save, Listen, or open the full Reader view.',
+        points: [
+          'Zero feed clutter while triaging high-volume daily news',
+          'Dedicated Save, Listen, and Mark Read controls below the deck',
+          'Tap any card anytime to enter full-text Reading Mode'
+        ]
+      },
+      {
+        img: 'assets/screen-casual.jpg',
+        title: 'Casual News Mode (Informed Citizen)',
+        desc: 'Prefer clean current affairs without exam jargon or syllabus tags? Pick the Informed Citizen workspace for signal-first Indian journalism.',
+        points: [
+          'Curated starter pack across The Hindu, Indian Express, RBI & Livemint',
+          'Distinct Civic Blue accent across feeds, badges & navigation',
+          'Switch between Casual News and Exam Focus anytime in Sources'
+        ]
+      },
+      {
+        img: 'assets/screen-exam.jpg',
+        title: 'Focused Exam Lenses',
+        desc: 'Select UPSC CSE, Banking & RBI, SSC, State PCS, or Defence lenses to prioritize syllabus-relevant feeds and topic categorization.',
+        points: [
+          'Each exam mode carries its own dedicated color identity',
+          'Cross-exam read & bookmark sync saves double work',
+          'Preset Ask AI study prompts tailor context to your active lens'
+        ]
+      },
+      {
+        img: 'assets/screen-tts.jpg',
+        title: 'On-Device Focus Mode Audio Player',
+        desc: 'Turn long editorials into hands-free audio briefings powered by your Android system TTS voices, complete with live word highlighting.',
+        points: [
+          'Word-by-word highlight & auto-scroll synced to spoken line',
+          'Speed presets (0.8x to 2.0x) and saved resume positions',
+          'Works completely offline once an article is loaded'
+        ]
+      }
+    ];
+
+    const imgEl = document.getElementById('showcase-img');
+    const titleEl = document.getElementById('showcase-title');
+    const descEl = document.getElementById('showcase-desc');
+    const pointsEl = document.getElementById('showcase-points');
+    const tabs = document.querySelectorAll('.tab-btn');
+    const thumbs = document.querySelectorAll('.thumb-card');
+
+    function selectSlide(idx) {
+      const s = slides[idx];
+      if (!s) return;
+      imgEl.src = s.img;
+      imgEl.alt = s.title;
+      titleEl.textContent = s.title;
+      descEl.textContent = s.desc;
+      pointsEl.innerHTML = s.points
+        .map((p) => `<li><span class="check-dot">✓</span><span>${p}</span></li>`)
+        .join('');
+      tabs.forEach((b, i) => b.classList.toggle('active', i === idx));
+      thumbs.forEach((t, i) => t.classList.toggle('active', i === idx));
+    }
+
+    tabs.forEach((btn) =>
+      btn.addEventListener('click', () => selectSlide(Number(btn.dataset.slide)))
+    );
+    thumbs.forEach((card) =>
+      card.addEventListener('click', () => selectSlide(Number(card.dataset.slide)))
+    );
+
+    function copySupportEmail(btn) {
+      navigator.clipboard.writeText('dheerajreddy.tech@gmail.com').then(() => {
+        const prev = btn.textContent;
+        btn.textContent = 'Copied dheerajreddy.tech@gmail.com';
+        setTimeout(() => (btn.textContent = prev), 2200);
+      });
+    }
+  </script>
+</body>
+</html>

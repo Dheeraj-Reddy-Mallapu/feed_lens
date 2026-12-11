@@ -5,6 +5,7 @@ import 'package:feed_lens/features/onboarding/presentation/onboarding_page.dart'
 import 'package:feed_lens/features/reader/presentation/article_reader_page.dart';
 import 'package:feed_lens/features/reader/presentation/in_app_webview_page.dart';
 import 'package:feed_lens/features/search/presentation/explore_page.dart';
+import 'package:feed_lens/features/sources/presentation/contact_us_page.dart';
 import 'package:feed_lens/features/sources/presentation/sources_page.dart';
 import 'package:feed_lens/features/tts/bloc/tts_cubit.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -101,6 +102,10 @@ class AppRouter {
               child: InAppWebViewPage(url: url, title: title),
             );
           },
+        ),
+        GoRoute(
+          path: '/contact',
+          builder: (context, state) => const ContactUsPage(),
         ),
       ],
     );

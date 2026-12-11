@@ -6,6 +6,7 @@ import 'package:feed_lens/core/services/background_sync_service.dart';
 import 'package:feed_lens/core/services/settings_service.dart';
 import 'package:feed_lens/features/feed/presentation/widgets/triage_deck_view.dart';
 import 'package:feed_lens/features/search/bloc/search_cubit.dart';
+import 'package:feed_lens/features/sources/presentation/contact_us_page.dart';
 import 'package:feed_lens/features/tts/bloc/tts_cubit.dart';
 import 'package:feed_lens/features/tts/presentation/tts_focus_overlay.dart';
 import 'package:feed_lens/features/tts/presentation/tts_mini_player_bar.dart';
@@ -471,5 +472,27 @@ void main() {
       '• Monetary Policy Committee Holds Repo Rate',
       '• ISRO Launches Navigation Satellite',
     ]);
+  });
+
+  testWidgets('ContactUsPage displays developer contact email, website and attribution',
+      (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: ContactUsPage()),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Contact Us'), findsWidgets);
+    expect(find.text('dheerajreddy.tech@gmail.com'), findsOneWidget);
+    expect(find.text('Dheeraj Reddy Mallapu (Dheeru)'), findsOneWidget);
+    expect(
+      find.text('https://dheeraj-reddy-mallapu.github.io/feed_lens/'),
+      findsOneWidget,
+    );
+    await tester.scrollUntilVisible(
+      find.text('News & Source Attribution'),
+      200,
+      scrollable: find.byType(Scrollable),
+    );
+    expect(find.text('News & Source Attribution'), findsOneWidget);
   });
 }

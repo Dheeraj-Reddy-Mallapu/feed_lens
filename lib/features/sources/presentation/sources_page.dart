@@ -10,6 +10,7 @@ import 'package:feed_lens/features/search/bloc/search_cubit.dart';
 import 'package:feed_lens/features/sources/bloc/sources_cubit.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -450,6 +451,16 @@ class _SourcesPageState extends State<SourcesPage> {
                 child: Column(
                   children: [
                     ListTile(
+                      leading: const Icon(Icons.contact_mail_outlined),
+                      title: const Text('Contact Us'),
+                      subtitle: const Text(
+                        'dheerajreddy.tech@gmail.com · Website & Developer Info',
+                      ),
+                      trailing: const Icon(Icons.chevron_right),
+                      onTap: () => context.push('/contact'),
+                    ),
+                    const Divider(height: 1),
+                    ListTile(
                       leading: const Icon(Icons.privacy_tip_outlined),
                       title: const Text('Privacy Policy'),
                       subtitle: const Text(
@@ -519,7 +530,8 @@ class _SourcesPageState extends State<SourcesPage> {
             'FeedLens is an independent, local-first RSS feed reader.\n\n'
             '• Zero Data Collection: All articles, bookmarks, search history, and settings stay strictly on your device. No accounts, analytics, ads, or backend servers are used.\n\n'
             '• Direct Publisher Connections: Feed refreshes and Reader Mode load public content directly from each RSS publisher or official portal.\n\n'
-            '• Not Affiliated with Any Government Body: FeedLens is not an official app of UPSC, RBI, SSC, or any news publisher. All headlines and articles belong to their respective owners.',
+            '• Not Affiliated with Any Government Body: FeedLens is not an official app of UPSC, RBI, SSC, or any news publisher. All headlines and articles belong to their respective owners.\n\n'
+            '• Contact Us: dheerajreddy.tech@gmail.com',
           ),
         ),
         actions: [
@@ -527,7 +539,7 @@ class _SourcesPageState extends State<SourcesPage> {
             onPressed: () {
               launchUrl(
                 Uri.parse(
-                  'https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/blob/main/PRIVACY_POLICY.md',
+                  'https://dheeraj-reddy-mallapu.github.io/feed_lens/privacy.html',
                 ),
                 mode: LaunchMode.externalApplication,
               );

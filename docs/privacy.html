@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Privacy Policy &amp; Contact Us — FeedLens</title>
+  <meta
+    name="description"
+    content="Privacy Policy, News Source Attribution, and Developer Contact Information for FeedLens (com.dheeru.feedlens)."
+  />
+  <link rel="icon" type="image/png" href="assets/feedlens_logo.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="ambient-bg" aria-hidden="true"></div>
+
+  <header class="navbar">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/feedlens_logo.png" alt="FeedLens logo" />
+        <span>FeedLens</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary navigation">
+        <a href="index.html">Home</a>
+        <a href="#contact">Contact Us</a>
+        <a
+          class="nav-cta"
+          href="https://play.google.com/store/apps/details?id=com.dheeru.feedlens"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Get on Google Play
+        </a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <article class="doc-wrap">
+      <h1>Privacy Policy for FeedLens</h1>
+      <p class="doc-meta">
+        <strong>Effective Date:</strong> December 8, 2026 ·
+        <strong>Developer:</strong> Dheeraj Reddy Mallapu (Dheeru) ·
+        <strong>Package ID:</strong> <code>com.dheeru.feedlens</code>
+      </p>
+
+      <p>
+        FeedLens is an open-source, <strong>local-first RSS feed reader</strong> designed
+        with strict privacy by default. We do not operate any backend servers, user accounts,
+        advertising networks, analytics trackers, or crash-reporting SDKs.
+      </p>
+
+      <h2>1. Data Stored on Your Device</h2>
+      <p>All app data is stored strictly locally on your device inside SQLite and <code>SharedPreferences</code>:</p>
+      <ul>
+        <li>RSS feed subscriptions (curated and user-added URLs)</li>
+        <li>Downloaded article headlines, summaries, and on-demand extracted reading text (cached non-bookmarked HTML older than 30 days is periodically cleared while keeping headlines &amp; summaries searchable)</li>
+        <li>Read/unread status, bookmarks, custom user tags, text-to-speech playback position, and recent search queries</li>
+        <li>App preferences (selected mode/exam lenses, theme, preferred TTS voice, and AI assistant choice)</li>
+      </ul>
+      <p><strong>We never collect, transmit, or have access to any of this data.</strong></p>
+
+      <h2>2. Network Requests &amp; Third-Party Content</h2>
+      <ul>
+        <li>
+          <strong>Public RSS/Atom Feeds &amp; Article Web Pages:</strong> When refreshing feeds or
+          opening articles in Reader Mode / In-App WebView, your device fetches public content
+          directly from the respective publishers and official portals (such as <em>The Hindu</em>,
+          <em>Indian Express</em>, <em>RBI</em>, <em>Livemint</em>, etc.). Those publishers' standard
+          server logs and privacy policies apply to direct requests.
+        </li>
+        <li>
+          <strong>External AI Assistants (User-Initiated Only):</strong> When you explicitly tap
+          <strong>Ask AI</strong>, FeedLens builds a prompt containing only the article title,
+          source, date, link, and active lens, and opens ChatGPT, Perplexity, Gemini, or your
+          clipboard on your device.
+        </li>
+        <li>
+          <strong>On-Device Text-to-Speech:</strong> Speech synthesis uses the system TTS engine
+          installed on your Android device.
+        </li>
+      </ul>
+
+      <h2>3. Permissions Used</h2>
+      <ul>
+        <li><code>INTERNET</code>: Required to fetch RSS/Atom feeds and load articles on demand.</li>
+        <li><code>POST_NOTIFICATIONS</code> (Optional): Used only to notify you on-device when background feed refreshes fetch new articles.</li>
+        <li>Storage Access Framework (<code>ACTION_CREATE_DOCUMENT</code> / <code>ACTION_OPEN_DOCUMENT</code>): Used only when you choose to export or restore a local <code>.json.gz</code> backup or <code>.opml</code> file.</li>
+      </ul>
+
+      <h2>4. News &amp; Publisher Attribution Notice</h2>
+      <p>
+        FeedLens is an independent RSS feed reader and is <strong>not affiliated with any
+        government agency, UPSC, RBI, SSC, or media publisher</strong>. All news headlines,
+        summaries, and linked articles remain the intellectual property of their respective
+        publishers and official portals.
+      </p>
+
+      <h2 id="contact">5. Contact Us &amp; Data Deletion</h2>
+      <p>
+        You can delete all locally stored data at any time by clearing app storage or
+        uninstalling FeedLens. For support, publisher inquiries, or feedback, please contact us:
+      </p>
+      <div class="contact-list">
+        <div class="contact-item">
+          <span class="contact-label">Developer / Entity</span>
+          <span class="contact-value">Dheeraj Reddy Mallapu (Dheeru)</span>
+        </div>
+        <div class="contact-item">
+          <span class="contact-label">Email</span>
+          <a class="contact-value" href="mailto:dheerajreddy.tech@gmail.com">
+            dheerajreddy.tech@gmail.com
+          </a>
+        </div>
+        <div class="contact-item">
+          <span class="contact-label">Website</span>
+          <a class="contact-value" href="https://dheeraj-reddy-mallapu.github.io/feed_lens/">
+            https://dheeraj-reddy-mallapu.github.io/feed_lens/
+          </a>
+        </div>
+        <div class="contact-item">
+          <span class="contact-label">Issue Tracker</span>
+          <a
+            class="contact-value"
+            href="https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            https://github.com/Dheeraj-Reddy-Mallapu/feed_lens/issues
+          </a>
+        </div>
+      </div>
+    </article>
+  </main>
+
+  <footer>
+    <div class="container footer-inner">
+      <div>© 2026 FeedLens · Dheeraj Reddy Mallapu (Dheeru)</div>
+      <div class="footer-links">
+        <a href="index.html">Website Home</a>
+        <a href="index.html#contact">Contact Us</a>
+        <a
+          href="https://play.google.com/store/apps/details?id=com.dheeru.feedlens"
+          target="_blank"
+          rel="noopener noreferrer"
+        >Google Play</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
